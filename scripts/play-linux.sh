@@ -11,11 +11,11 @@ if ! command -v wine64 >/dev/null 2>&1; then
 fi
 
 if [ ! -f "$CLIENT_DIR/DurangoV2.exe" ]; then
-  echo "[play] Sanitized client not found; running scripts/setup-client.py..."
+  echo "[play] Client not found; running scripts/setup-client.py..."
   python3 "$REPO_ROOT/scripts/setup-client.py"
 fi
 
-echo "[play] Launching sanitized DurangoV2.exe via wine64 (log: $LOG_FILE)"
+echo "[play] Launching DurangoV2.exe via wine64 (log: $LOG_FILE)"
 cd "$CLIENT_DIR"
 exec env \
   WINEDEBUG="${WINEDEBUG:--all}" \

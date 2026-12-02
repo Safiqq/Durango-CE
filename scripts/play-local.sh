@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build + run local Durango-CE Rust server (:8190/:8191) and launch sanitized Unity client.
+# Build + run local Durango-CE Rust server (:8190/:8191) and launch the Durango-CE client.
 # durango-server immutably syncs the official Durango-CE CA (http://43.134.94.253:8190/servers.json)
 # automatically with no flags needed so "Select Server" shows BOTH your local server and CA servers.
 #
@@ -40,19 +40,24 @@ mkdir -p .work
 rm -f .work/vm-servers-url
 
 if [[ ! -f ".work/client/DurangoV2.exe" ]]; then
-  echo "[play-local] Setting up and sanitizing v3.3.6 Unity client into .work/client/..."
+  echo "[play-local] Setting up Durango-CE client into .work/client/..."
   python3 scripts/setup-client.py
 else
   MOD_DLL=".work/client/DurangoV2_Data/Managed/DurangoCE.ClientMod.dll"
   if [[ ! -f "$MOD_DLL" || "client-mod/HudPolishMod.cs" -nt "$MOD_DLL" || "client-mod/AutoPlaytestMod.cs" -nt "$MOD_DLL" || "client-mod/DurangoCE.ClientMod.csproj" -nt "$MOD_DLL" || "scripts/sanitize_client.py" -nt "$MOD_DLL" ]]; then
-    echo "[play-local] Updating DurangoCE.ClientMod.dll / sanitized client assemblies..."
+    echo "[play-local] Updating DurangoCE.ClientMod.dll & client assemblies..."
     python3 scripts/setup-client.py --mod-only
   fi
 fi
 
-if [[ ( ! -d ".work/data/assets" || ! -d ".work/data/terrains" ) && -f "_backup_2026-11-19/workspace-artifacts.zip" ]]; then
-  echo "[play-local] Extracting server assets/terrains/locales into .work/data/..."
-  python3 - << 'PY'
+if [[ ! -d ".work/data/assets" || ! -d ".work/data/terrains" ]]; then
+  if [[ -d "../Durango-CE/.work/data/assets" && -d "../Durango-CE/.work/data/terrains" ]]; then
+    echo "[play-local] Copying server data (assets/terrains/locales) into .work/data/..."
+    mkdir -p .work/data
+    cp -a ../Durango-CE/.work/data/. .work/data/
+  elif [[ -f "_backup_2026-11-19/workspace-artifacts.zip" ]]; then
+    echo "[play-local] Extracting server assets/terrains/locales into .work/data/..."
+    python3 - << 'PY'
 import pathlib, zipfile
 
 zip_path = pathlib.Path("_backup_2026-11-19/workspace-artifacts.zip")
@@ -79,6 +84,7 @@ with zipfile.ZipFile(zip_path, "r") as zf:
             with zf.open(info, "r") as src, open(target, "wb") as dst:
                 dst.write(src.read())
 PY
+  fi
 fi
 
 echo "[play-local] Building cleanroom Rust server (durango-server)..."
@@ -190,7 +196,7 @@ except Exception as ex:
     print("[play-local] WARN: could not pre-cache servers.json:", ex)
 PY
 
-echo "[play-local] Server ready! Launching sanitized client (log: $SERVER_LOG)..."
+echo "[play-local] Server ready! Launching Durango-CE client (log: $SERVER_LOG)..."
 case "$(uname -s)" in
   Linux)
     ./scripts/play-linux.sh "${CLIENT_ARGS[@]}"
