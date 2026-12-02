@@ -4002,7 +4002,7 @@ async fn get_wiki_data_json(State(state): State<ServerState>) -> Response {
         "Unstable Islands span Unstable Factors 1..10 with periodic island lifespan rotation; Island Market provides pricey common-rare starter supplies without skipping progression.",
     ];
 
-    Json(serde_json::json!({
+    let body = Json(serde_json::json!({
         "server_rules": server_rules,
         "islands": islands,
         "items": state.catalog.wiki_items(),
@@ -4015,8 +4015,17 @@ async fn get_wiki_data_json(State(state): State<ServerState>) -> Response {
         "skills": state.catalog.wiki_skills(),
         "status_effects": status_effects,
         "clan_researches": clan_researches,
-    }))
-    .into_response()
+    }));
+    let mut resp = body.into_response();
+    resp.headers_mut().insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("public, max-age=300"),
+    );
+    resp.headers_mut().insert(
+        header::ACCESS_CONTROL_ALLOW_ORIGIN,
+        HeaderValue::from_static("*"),
+    );
+    resp
 }
 
 #[cfg(test)]
