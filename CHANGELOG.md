@@ -1,6 +1,16 @@
 # Durango-CE Changelog
 
-All notable changes to the cleanroom Rust workspace (`durango-server`, `durango-wire`, `durango-gateway`, `durango-bot`), deterministic client sanitizer/mod (`scripts/sanitize_client.py`, `client-mod/DurangoCE.ClientMod`), and community operations tooling.
+All notable changes to the cleanroom Rust workspace (`durango-server`, `durango-wire`, `durango-bot`), deterministic client sanitizer/mod (`scripts/client/sanitize_client.py`, `client-mod/DurangoCE.ClientMod`), and community operations tooling.
+
+---
+
+## [Unreleased] — 2026-12-02
+
+### Repository Compaction, Unity 6.6 Local Workspace & Security Hardening
+- **Compact Repository Restructure**: Removed dead upstream manifests (`android.json`, `pc-launcher.json`), redundant `crates/durango-gateway/`, and unused standalone `durango-bot` binary/deps; organized configs under `config/` (`servers.json`, `datapack-template/`) and scripts under `scripts/{client,qa,ops}/`; consolidated `.work/build/` intermediate caches.
+- **Local Unity `6000.6.3f1` Project & Unified `.work/dist/` Pipeline**: Extracted and compiled `.work/unity6-project/` in Unity `6000.6.3f1` with `0` errors via `DurangoBuildPipeline.cs`, producing `.work/dist/windows/Durango.exe`, `.work/dist/linux/Durango.x86_64` (+ auto-Local-Server `Durango.sh`), and `.work/dist/android/Durango.apk` (all gitignored).
+- **Config & Server List Cleanup**: Replaced client `offserver.txt` / `Dorangu:Renewal` branding with `durango.cfg` / `Durango` and wired Lobby/Main Menu refresh to fetch live trusted Community Servers from the official CA (`http://43.134.94.253:8190/servers.json`) merged with the auto-started Local Server (`127.0.0.1:8190`).
+- **Hardened QA Bridge (`TestBridge.cs`, Option A)**: Compile-time gated under `#if UNITY_EDITOR || DEVELOPMENT_BUILD` (completely stripped from Release `.exe`/`.x86_64`/`.apk` builds), requiring `--qa-bridge-token <hex>`, loopback-only `127.0.0.1` binding, constant-time token auth, and immediate drop of HTTP-verb probes.
 
 ---
 

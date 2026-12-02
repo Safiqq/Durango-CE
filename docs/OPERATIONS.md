@@ -32,6 +32,14 @@ xvfb-run -a -s "-screen 0 1280x720x24" ./scripts/qa/playtest-e2e.sh
 
 - **Save Safety**: Existing `.work/durango.db` saves are preserved across builds and `play-local.sh` restarts. Never execute unmodified upstream binaries or `DurangoLauncher.exe`.
 
+### Local Unity `6000.6.3f1` Multi-Platform Builds (Gitignored `.work/`)
+- Project path: `.work/unity6-project/` (`m_EditorVersion: 6000.6.3f1`), build script: `Assets/Editor/DurangoBuildPipeline.cs`.
+- Batchmode targets (outputting cleanly into `.work/dist/`):
+  - `DurangoBuildPipeline.BuildWindows` → `.work/dist/windows/Durango.exe` (`+ durango.cfg`)
+  - `DurangoBuildPipeline.BuildLinux` → `.work/dist/linux/Durango.x86_64` (`+ Durango.sh` auto-starting local `durango-server` + `durango.cfg`)
+  - `DurangoBuildPipeline.BuildAndroid` → `.work/dist/android/Durango.apk` (requires `AndroidPlayer`, `OpenJDK 17`, `NDK r27c`, and `~/Android/Sdk`)
+- **Hardened QA Bridge**: Completely stripped from Release builds (`#if UNITY_EDITOR || DEVELOPMENT_BUILD`). In Editor/Development builds, launch with `--qa-bridge-token <32..256-char-hex>` and send `AUTH <token>` on `127.0.0.1` before any command (HTTP-like requests are dropped immediately).
+
 ---
 
 ## 2. Server Environment Configuration (`main.rs`)

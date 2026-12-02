@@ -1,8 +1,8 @@
 # Durango-CE
 
-**Durango-CE** is a cleanroom Rust authoritative survival-MMO server, HTTP gateway, AI bot runner, and wire-protocol engine paired with a C# HUD polish mod (`client-mod/HudPolishMod.cs`) for private Linux/Wine local playtesting with the sanitized Unity client (`.work/client/`).
+**Durango-CE** is a cleanroom Rust authoritative survival-MMO server, HTTP gateway, AI bot runner, and wire-protocol engine paired with a C# HUD polish mod (`client-mod/HudPolishMod.cs`) for private non-commercial playtesting.
 
-> **Notice**: Only original cleanroom Rust/C#/script code is tracked in this repository. Never commit or redistribute proprietary upstream Unity binaries or assets. Phase 1 stays strictly non-commercial and zero-paywall; see [`docs/ADR.md`](docs/ADR.md) for the Phase 2 Original-IP commercial boundary.
+> **Notice**: Only original cleanroom Rust/C#/script code is tracked in this repository. Never commit or redistribute decompiled trees or proprietary upstream Unity binaries/assets (all local Unity `6000.6.3f1` workspace/build artifacts live strictly in gitignored `.work/`). Phase 1 stays strictly non-commercial and zero-paywall; see [`docs/ADR.md`](docs/ADR.md) for the Phase 2 Original-IP commercial boundary.
 
 ---
 
@@ -13,10 +13,13 @@
 | **Wire Codec** | [`crates/durango-wire`](crates/durango-wire/src/lib.rs) | 24-byte LE header + raw Snappy block-compressed MessagePack frames (`TC_*`) |
 | **Game Server** | [`crates/durango-server`](crates/durango-server/src/lib.rs) | HTTP Gateway (`:8190`), TCP Game Server (`:8191`), **37-table** SQLite WAL persistence, **24-file** `GameCatalog` / `DataPack` loader, CA attestation, `/admin` (+ Statistics & AI Bots), `/wiki`, and `/metrics` |
 | **AI Survivors** | [`crates/durango-bot`](crates/durango-bot/src/lib.rs) | Autonomous Wire/HTTP bot client (`Gatherer`, `Hunter`, `Builder`, `Explorer`, `Crafter`) with A* dry-land pathfinding |
-| **Data Pack Template** | [`config/datapack-template/datapack.json`](config/datapack-template/datapack.json) | Content pack manifest starter (`DURANGO_DATA_PACK_DIR`) |
+| **Config & Data Pack** | [`config/`](config/servers.json) | Default server seed (`config/servers.json`) and Data Pack manifest starter (`config/datapack-template/datapack.json`) |
 | **Client UI Mod** | [`client-mod/HudPolishMod.cs`](client-mod/HudPolishMod.cs) | Consistent HUD/Menu typography & captions, Fatigue `>>`/`<<` arrows, Map `FatigueWidget` rate, Auto Combat targeting/chasing, depleted resource cleanup, Island Market labels, and native ESC Menu/Exit flow |
+| **Scripts** | [`scripts/`](scripts/play-local.sh) | Local play (`play-local.sh`, `play-linux.sh`), client setup/sanitization (`scripts/client/`), and gitignored QA/Ops (`scripts/qa/`, `scripts/ops/`) |
 
-Every non-CA `durango-server` instance immutably syncs [`http://43.134.94.253:8190/servers.json`](http://43.134.94.253:8190/servers.json) automatically (zero flags needed) so **Select Server** displays both your local server and CA community servers.
+### Server Model
+- **Local Server**: Auto-runs on loopback (`127.0.0.1:8190` / `127.0.0.1:8191`) when launching via `./scripts/play-local.sh` or `.work/dist/linux/Durango.sh`.
+- **Community Servers + Official CA (`http://43.134.94.253:8190`)**: Anyone can host a Community Server with `durango-server`. Every time the client enters the Lobby / Main Menu, it fetches `http://43.134.94.253:8190/servers.json` from the CA and lists **Local Server** alongside all **Trusted Community Servers**.
 
 ---
 
@@ -38,10 +41,10 @@ cargo clippy --workspace --all-targets
 #    - Operations & World Statistics: http://127.0.0.1:8190/admin
 #    - Live Community Directory:      http://127.0.0.1:8190/directory
 
-# 5. Validate a Data Pack manifest and SHA-256 digests (optional)
+# 4. Validate a Data Pack manifest and SHA-256 digests (optional)
 cargo run -p durango-server -- --validate-datapack config/datapack-template
 
-# 6. Local headless E2E & VM deployment (gitignored local ops scripts)
+# 5. Local headless E2E & VM deployment (gitignored local ops scripts)
 xvfb-run -a -s "-screen 0 1280x720x24" ./scripts/qa/playtest-e2e.sh
 ./scripts/ops/deploy-vps.sh --host 43.134.94.253 --user ubuntu --key ~/.ssh/tencent.pem --skip-data
 ```

@@ -10,9 +10,10 @@
 2. **Authoritative Rust Workspace (`durango-server`, `durango-wire`, `durango-bot`)**:
    - Cleanroom Rust HTTP Gateway (`:8190`), MsgPack/Snappy TCP Game Server (`:8191`), **37-table** SQLite WAL persistence, CA attestation, `/admin` Operations + **Statistics** console, `/wiki` (`/wiki/data.json`) live encyclopedia, `/metrics`, quests, and persistent AI bot survivors (`durango-bot`).
    - **Data Pack Abstraction (`DURANGO_DATA_PACK_DIR`)**: Self-contained content packs (`datapack.json` + SHA-256 verification + `--validate-datapack <dir>`) decoupling engine binaries from game data, while preserving backward compatibility with `DURANGO_ASSETS_DIR`, `DURANGO_TERRAINS_DIR`, and synthetic fallback mode.
-3. **Private Non-Commercial Legacy Client (`.work/client/` + `client-mod/`) & Linux Playtest Loop**:
-   - Primary Linux playtesting runs via `./scripts/play-local.sh` (which builds `durango-server`, refreshes `DurangoCE.ClientMod.dll` if needed, preserves `.work/durango.db`, and launches `.work/client/DurangoV2.exe` via `./scripts/play-linux.sh` + Wine) paired with our clean C# UI mod (`client-mod/HudPolishMod.cs`), neutralizing `OffServerHardwareId::AddTo`, `TestBridge::StartListener`, `RavenClient::*`, leaked Sentry DSNs, and leaked Slack webhooks, and pointing `offserver.txt` strictly to loopback (`http://127.0.0.1:8190`) by default.
-   - **NEVER extract or execute upstream `DurangoLauncher.exe`** or unmodified upstream binaries, and do not redistribute proprietary upstream Unity assets.
+3. **Private Non-Commercial Client Workspace (`.work/` + `client-mod/`) & Playtest Loop**:
+   - Primary Linux playtesting runs via `./scripts/play-local.sh` (which builds `durango-server`, refreshes `DurangoCE.ClientMod.dll` if needed, preserves `.work/durango.db`, and launches `.work/client/DurangoV2.exe` via `./scripts/play-linux.sh` + Wine) paired with our clean C# UI mod (`client-mod/HudPolishMod.cs`), neutralizing hardware fingerprinting, unauthenticated TCP bridges, Sentry/Slack leaks, and external third-party URLs.
+   - Local gitignored Unity `6000.6.3f1` client work lives in `.work/unity6-project/` and builds unified Release outputs into `.work/dist/{windows/Durango.exe, linux/Durango.x86_64 + Durango.sh, android/Durango.apk}` using `durango.cfg`, live CA (`http://43.134.94.253:8190/servers.json`) + Local Server merging, and compile-time gated `TestBridge.cs` (`#if UNITY_EDITOR || DEVELOPMENT_BUILD` + `--qa-bridge-token` + `127.0.0.1` + constant-time auth + HTTP-verb drop).
+   - **NEVER extract or execute upstream `DurangoLauncher.exe`** or unmodified upstream binaries, and do not commit or redistribute proprietary upstream Unity assets.
 
 ---
 
