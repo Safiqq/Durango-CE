@@ -19,7 +19,7 @@ cargo clippy --workspace --all-targets
 
 # 3. Rebuild C# ClientMod cleanly
 "$HOME/.dotnet/dotnet" build client-mod/DurangoCE.ClientMod.csproj \
-  -p:BaseIntermediateOutputPath="$PWD/.work/client-mod-obj/" && rm -rf client-mod/obj
+  -p:BaseIntermediateOutputPath="$PWD/.work/build/client-mod-obj/" && rm -rf client-mod/obj
 python3 scripts/client/setup-client.py --mod-only
 
 # 4. Validate a server Data Pack offline

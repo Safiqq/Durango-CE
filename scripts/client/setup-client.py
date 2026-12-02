@@ -252,7 +252,7 @@ def build_and_hook_client_mod(base_dll: Path, hooked_dll: Path) -> Path:
         return base_dll
 
     managed_dir = CLIENT_DIR / "DurangoV2_Data" / "Managed"
-    obj_dir = WORK_DIR / "client-mod-obj"
+    obj_dir = WORK_DIR / "build" / "client-mod-obj"
     print("[setup] Building cleanroom DurangoCE.ClientMod.dll...")
     subprocess.run(
         [
@@ -290,8 +290,8 @@ def build_and_hook_client_mod(base_dll: Path, hooked_dll: Path) -> Path:
         return base_dll
 
     cecil_dll = sorted(cecil_candidates)[-1]
-    inj_obj = WORK_DIR / "mod-injector-obj"
-    inj_bin = WORK_DIR / "mod-injector-bin" / "DurangoCE.ModInjector.dll"
+    inj_obj = WORK_DIR / "build" / "mod-injector-obj"
+    inj_bin = WORK_DIR / "build" / "mod-injector-bin" / "DurangoCE.ModInjector.dll"
     subprocess.run(
         [
             dotnet_bin,

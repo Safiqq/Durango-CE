@@ -5,7 +5,7 @@
     <AssemblyName>DurangoCE.ModInjector</AssemblyName>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <OutputPath>$(MSBuildThisFileDirectory)../../.work/mod-injector-bin/</OutputPath>
+    <OutputPath>$(MSBuildThisFileDirectory)../../.work/build/mod-injector-bin/</OutputPath>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
   </PropertyGroup>
   <ItemGroup>

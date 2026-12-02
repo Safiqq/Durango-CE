@@ -23,7 +23,7 @@
    - Preserve existing `.work/durango.db` save data during local rebuilds unless a destructive schema reset is explicitly approved.
    - After every server or client change, verify all checks in sequence:
      1. `PATH="$HOME/.cargo/bin:$PATH" cargo test --workspace` and `cargo clippy --workspace --all-targets`.
-     2. Build `client-mod/DurangoCE.ClientMod.csproj` cleanly with `/home/safiqq/.dotnet/dotnet build client-mod/DurangoCE.ClientMod.csproj -p:BaseIntermediateOutputPath="$PWD/.work/client-mod-obj/" && rm -rf client-mod/obj` (and refresh `.work/client/` via `python3 scripts/client/setup-client.py --mod-only` + run headless E2E `xvfb-run -a -s "-screen 0 1280x720x24" ./scripts/qa/playtest-e2e.sh` when modifying client UI).
+     2. Build `client-mod/DurangoCE.ClientMod.csproj` cleanly with `/home/safiqq/.dotnet/dotnet build client-mod/DurangoCE.ClientMod.csproj -p:BaseIntermediateOutputPath="$PWD/.work/build/client-mod-obj/" && rm -rf client-mod/obj` (and refresh `.work/client/` via `python3 scripts/client/setup-client.py --mod-only` + run headless E2E `xvfb-run -a -s "-screen 0 1280x720x24" ./scripts/qa/playtest-e2e.sh` when modifying client UI).
      3. Rebuild local `durango-server` (`cargo build -p durango-server`) for `./scripts/play-local.sh`.
      4. Deploy to the live CA VM (`./scripts/ops/deploy-vps.sh --host 43.134.94.253 --key ~/.ssh/tencent.pem --user ubuntu --skip-data`) and verify live endpoints (`GET /status`, `GET /wiki/data.json`, etc.) before reporting completion.
 2. **Original Nexon *Durango: Wild Lands* Parity Mandate**:
