@@ -85,14 +85,8 @@ xvfb-run -a -s "-screen 0 1280x720x24" ./scripts/qa/playtest-e2e.sh
 
 ## 3. Web Console (`/admin`) & Built-in Encyclopedia (`/wiki`)
 
-### `/wiki` — Live Searchable Game Encyclopedia & `durango-ce.com` Hosting
-- Publicly served at `http://<http_bind>/wiki` (HTML) and `http://<http_bind>/wiki/data.json` (raw catalog JSON with `Cache-Control: public, max-age=300` and `Access-Control-Allow-Origin: *`), directly backed by loaded `GameCatalog` + `KNOWN_REGION_TEMPLATES`.
-- Covers Islands/Biomes/Unstable Factors, Items/Decay rates, `tags.json` Modifiers, Crafting Recipes, Natural Resource Drops, Dinosaurs, Skills, Titles, Status Effects, and Clan Research commands.
-- **Hosting `durango-ce.com` + `wiki.durango-ce.com` on the Tencent Lighthouse VM (`43.134.94.253`, 512 GB/mo transfer)**:
-  1. In your DNS provider (recommended: **Cloudflare Free** with proxy ON for HTTPS + edge caching), create `A` records for `@` (`durango-ce.com`), `www`, and `wiki` pointing to `43.134.94.253`.
-  2. Open TCP ports `80` and `443` in the Tencent Cloud Lighthouse Firewall.
-  3. Install Caddy on the VM (`sudo apt install -y caddy`), copy [`config/Caddyfile.durango-ce.com`](../config/Caddyfile.durango-ce.com) to `/etc/caddy/Caddyfile`, place your static landing page in `/var/www/durango-ce/index.html`, and run `sudo systemctl reload caddy`.
-  4. **Bandwidth protection**: Keep large client downloads (`.exe` / `.apk`, ~1.1–1.4 GB) on **GitHub Releases** (up to 2 GB/file, free unlimited bandwidth) or **Cloudflare R2** ($0 egress) and link to them from `durango-ce.com` so the 512 GB/mo VM stays dedicated to game traffic, CA `/servers.json`, and cached `/wiki`.
+### Wild Lands Encyclopedia (`https://durango-ce.com/wiki`)
+- Hosted externally on Cloudflare Pages from the separate `durango-ce-web` repository (no longer served by `durango-server`), keeping VM bandwidth strictly for game traffic and CA `/servers.json`.
 
 ### `/admin` — Operations, Statistics & AI Bots
 - **Access**: Open `http://<http_bind>/admin` and enter `DURANGO_ADMIN_TOKEN` (loopback without a token is allowed only for local debugging).

@@ -138,8 +138,6 @@ fn build_game_routes(auth_limiter: Arc<SlidingRateLimiter>) -> Router<ServerStat
     let sess_lim = auth_limiter;
     Router::new()
         .route("/servers.json", get(get_servers_json))
-        .route("/wiki", get(get_wiki_html))
-        .route("/wiki/data.json", get(get_wiki_data_json))
         .route("/status", get(get_status))
         .route("/health", get(get_health))
         .route("/knock", get(get_knock))
@@ -744,7 +742,7 @@ fn hex_val(b: u8) -> Option<u8> {
     }
 }
 
-async fn get_servers_json(State(state): State<ServerState>, headers: HeaderMap) -> Json<Value> {
+async fn get_servers_json(State(state): State<ServerState>, headers: HeaderMap) -> Response {
     let base = root_url(&headers, &state);
     let now = ServerState::now_unix_secs();
     let live = state.list_live_directory_servers(&base, now).await;
@@ -774,7 +772,14 @@ async fn get_servers_json(State(state): State<ServerState>, headers: HeaderMap) 
             obj
         })
         .collect();
-    Json(json!({ "servers": servers }))
+    (
+        [
+            (header::ACCESS_CONTROL_ALLOW_ORIGIN, "*"),
+            (header::CACHE_CONTROL, "public, max-age=15"),
+        ],
+        Json(json!({ "servers": servers })),
+    )
+        .into_response()
 }
 
 async fn get_status(State(state): State<ServerState>) -> Json<Value> {
@@ -2520,7 +2525,7 @@ async fn get_directory_html(
 h1{{margin-bottom:.25rem}}p.sub{{color:#8b949e;margin-top:0}}table{{width:100%;border-collapse:collapse;background:#161b22;border:1px solid #30363d;border-radius:8px;overflow:hidden}}
 th,td{{padding:.75rem 1rem;border-bottom:1px solid #30363d;text-align:left}}th{{background:#1f2630;color:#9eb3c8}}code{{background:#0d1117;padding:.2rem .4rem;border-radius:4px}}</style></head>
 <body><h1>Durango-CE Active Community Servers</h1>
-<p class="sub">Live source-of-truth server directory (<code>/servers.json</code>) &middot; Auto-prunes offline servers after 90s &middot; <a href="/wiki" style="color:#58a6ff">Game Encyclopedia (/wiki)</a></p>
+<p class="sub">Live source-of-truth server directory (<code>/servers.json</code>) &middot; Auto-prunes offline servers after 90s &middot; <a href="https://durango-ce.com/wiki" target="_blank" style="color:#58a6ff">Wild Lands Wiki (durango-ce.com)</a></p>
 <table><thead><tr><th>Server</th><th>Region</th><th>Players</th><th>Access</th><th>Gateway</th></tr></thead><tbody>{}</tbody></table></body></html>"#,
         rows
     ))
@@ -3928,106 +3933,6 @@ async fn get_admin_html() -> Html<&'static str> {
     Html(include_str!("admin_ui.html"))
 }
 
-async fn get_wiki_html() -> Html<&'static str> {
-    Html(include_str!("wiki_ui.html"))
-}
-
-async fn get_wiki_data_json(State(state): State<ServerState>) -> Response {
-    let islands: Vec<Value> = crate::state::KNOWN_REGION_TEMPLATES
-        .iter()
-        .map(|m| {
-            let is_safe = matches!(
-                m.role,
-                durango_wire::RegionRole::Personal | durango_wire::RegionRole::Safehouse
-            );
-            serde_json::json!({
-                "zone_code": m.zone_code,
-                "terrain_id": m.terrain_id,
-                "role": format!("{:?}", m.role),
-                "level": m.level,
-                "biome": m.biome,
-                "biome_name": m.biome_name,
-                "unstable_factor": ServerState::unstable_factor_for_level(m.level, is_safe),
-            })
-        })
-        .collect();
-
-    let status_effects = vec![
-        serde_json::json!({"id": "wet", "kind": "debuff", "duration": "while wading / rain", "description": "Applied when entering water tiles; gradually lowers warmth until dried by a lit campfire."}),
-        serde_json::json!({"id": "warm_up", "kind": "buff", "duration": "2m near campfire", "description": "Granted near lit campfires; dries wet state and offsets cold biome fatigue."}),
-        serde_json::json!({"id": "drink_water", "kind": "buff", "duration": "5m", "description": "Granted by drinking water at rivers/lakes or canteens; restores energy and reduces desert heat fatigue."}),
-        serde_json::json!({"id": "clean", "kind": "buff", "duration": "5m", "description": "Granted by washing; clears dirt/fatigue penalties."}),
-        serde_json::json!({"id": "taste_good", "kind": "buff", "duration": "3m", "description": "Applied when eating cooked food."}),
-        serde_json::json!({"id": "savory", "kind": "buff", "duration": "5m", "description": "Food with savory flavor tag boosts stamina/energy recovery by +25%."}),
-        serde_json::json!({"id": "robust", "kind": "buff", "duration": "5m", "description": "Hearty food buff reinforcing endurance."}),
-        serde_json::json!({"id": "fatigue_biome", "kind": "debuff", "duration": "continuous", "description": "Harsh climates increase fatigue over time unless mitigated by cold/heat/wet resistance tags on equipped clothing."}),
-    ];
-
-    const CLAN_BRANCHES: &[&str] = &[
-        "plant",
-        "mine",
-        "animal",
-        "tool",
-        "clothes",
-        "cook",
-        "construction",
-        "survival",
-        "ecology",
-        "attack",
-        "defense",
-        "recovery",
-        "advancedbattle",
-        "advancedcapture",
-        "advancedgathering",
-    ];
-    let clan_researches: Vec<Value> = CLAN_BRANCHES
-        .iter()
-        .filter_map(|&b| {
-            crate::catalog::GameCatalog::clan_research_effect(b).map(|(effect_id, dur_secs)| {
-                serde_json::json!({
-                    "branch": b,
-                    "effect_id": effect_id,
-                    "duration_hours": (dur_secs / 3600.0 * 10.0).round() / 10.0,
-                })
-            })
-        })
-        .collect();
-
-    let server_rules = vec![
-        "Zero-paywall Durango-CE economy: no real-money cash shop, no pay-to-skip timers, and Warp Stones remain 100% earned in-game.",
-        "Skill research gates enforce server research timers while supporting organic XP progression through gathering, crafting, construction, and combat.",
-        "Item durability decays on active use and over time in bags (1.0/hr gear, 6.0/hr perishables, 0.25x inside storage containers, 0/hr blueprints/quest items) and auto-destroys at 0.",
-        "Structures built outside claimed personal domains decay over time (4.0/hr) and collapse automatically at 0 durability.",
-        "Crafting inherits material tags from slotted ingredients, scaling max durability and unlocking tag stat modifiers.",
-        "Unstable Islands span Unstable Factors 1..10 with periodic island lifespan rotation; Island Market provides pricey common-rare starter supplies without skipping progression.",
-    ];
-
-    let body = Json(serde_json::json!({
-        "server_rules": server_rules,
-        "islands": islands,
-        "items": state.catalog.wiki_items(),
-        "tags": state.catalog.wiki_tags(),
-        "recipes": state.catalog.wiki_recipes(),
-        "blueprints": state.catalog.wiki_blueprints(),
-        "naturals": state.catalog.wiki_naturals(),
-        "animals": state.catalog.wiki_animals(),
-        "titles": state.catalog.wiki_titles(),
-        "skills": state.catalog.wiki_skills(),
-        "status_effects": status_effects,
-        "clan_researches": clan_researches,
-    }));
-    let mut resp = body.into_response();
-    resp.headers_mut().insert(
-        header::CACHE_CONTROL,
-        HeaderValue::from_static("public, max-age=300"),
-    );
-    resp.headers_mut().insert(
-        header::ACCESS_CONTROL_ALLOW_ORIGIN,
-        HeaderValue::from_static("*"),
-    );
-    resp
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -4442,43 +4347,6 @@ mod tests {
         assert!(snap["metrics_raw_count"].as_u64().unwrap() > 0);
         assert!(snap["started_at"].as_f64().is_some());
         assert!(!snap["metrics"].as_array().unwrap().is_empty());
-    }
-
-    #[tokio::test]
-    async fn wiki_html_and_data_json_expose_catalog_and_parity_rules() {
-        let app = build_http_router(test_state("127.0.0.1:8190", None));
-
-        let html_resp = app
-            .clone()
-            .oneshot(Request::get("/wiki").body(Body::empty()).unwrap())
-            .await
-            .unwrap();
-        assert_eq!(html_resp.status(), StatusCode::OK);
-        let html = String::from_utf8(
-            html_resp
-                .into_body()
-                .collect()
-                .await
-                .unwrap()
-                .to_bytes()
-                .to_vec(),
-        )
-        .unwrap();
-        assert!(html.contains("Wild Lands Encyclopedia"));
-        assert!(html.contains("/wiki/data.json"));
-
-        let data_resp = app
-            .oneshot(Request::get("/wiki/data.json").body(Body::empty()).unwrap())
-            .await
-            .unwrap();
-        assert_eq!(data_resp.status(), StatusCode::OK);
-        let body: Value =
-            serde_json::from_slice(&data_resp.into_body().collect().await.unwrap().to_bytes())
-                .unwrap();
-        assert!(!body["server_rules"].as_array().unwrap().is_empty());
-        assert!(!body["islands"].as_array().unwrap().is_empty());
-        assert!(!body["status_effects"].as_array().unwrap().is_empty());
-        assert_eq!(body["clan_researches"].as_array().unwrap().len(), 15);
     }
 
     #[tokio::test]
