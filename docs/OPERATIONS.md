@@ -14,19 +14,12 @@ cargo build --workspace
 cargo test --workspace
 cargo clippy --workspace --all-targets
 
-# 2. Primary Linux local playtest (legacy client via Wine)
+# 2. Primary Linux local playtest (via Wine)
 ./scripts/play-local.sh
 
-# 2b. Cleanroom Unity 6.3 LTS native Linux game (auto-starts local server + launches DurangoCE.x86_64;
-#     pass --rebuild to compile headlessly via Unity 6.3 CLI without opening the Unity Editor GUI)
-./scripts/play-unity6-linux.sh
-./scripts/play-unity6-linux.sh --rebuild
-
-# 3. Rebuild C# ClientMod cleanly & run Unity 6.3 Core/Story unit + live E2E tests
+# 3. Rebuild C# ClientMod cleanly
 "$HOME/.dotnet/dotnet" build client-mod/DurangoCE.ClientMod.csproj \
   -p:BaseIntermediateOutputPath="$PWD/.work/client-mod-obj/" && rm -rf client-mod/obj
-"$HOME/.dotnet/dotnet" run --project unity6-client/Tests/DurangoCE.Slice1ATests.csproj \
-  -p:BaseIntermediateOutputPath="$PWD/.work/unity6-tests-obj/" && rm -rf unity6-client/Tests/obj unity6-client/Tests/bin
 python3 scripts/setup-client.py --mod-only
 
 # 4. Validate a server Data Pack offline
@@ -75,7 +68,7 @@ xvfb-run -a -s "-screen 0 1280x720x24" ./scripts/playtest-e2e.sh
 - **One Official CA (`http://43.134.94.253:8190`)**: Today the single test VM runs `DURANGO_ROLE=combined` (hosting both CA + one test game server on `:8190`). To run a dedicated CA-only node on its own host/port later, launch `durango-server --ca-only` (or `DURANGO_ROLE=ca`); to run pure community/local game servers, launch `durango-server --server-only` (or `DURANGO_ROLE=server`).
 - **Default Client Experience**: All clients fetch Trusted Servers from the Official CA (`GET /servers.json`) AND run/connect to their Local Server (`127.0.0.1:8190`) by default, allowing players to join any Trusted Server or their Local Server.
 - **Requesting Trusted Listing on the Official CA**:
-  1. A user runs an unmodified official `durango-server` and submits `POST /api/ca/register` (via the Unity 6.3 UI `+ Add Server` drawer or `curl`) with `{ name, gateway, region, owner_contact }`.
+  1. A user runs an unmodified official `durango-server` and submits `POST /api/ca/register` (via `curl`) with `{ name, gateway, region, owner_contact }`.
   2. The Official CA immediately performs an **active reverse probe** (`GET {gateway}/api/attestation?nonce=...`) and verifies `exe_sha256`, `assets_digest`, and HMAC-SHA256 proofs against `CaAllowlist` (or CA binary/asset self-parity).
   3. **Modified/Tampered Server Code or Assets**: Automatically **REJECTED (`403 untrusted_server_binary`)** and logged in `ca_server_registrations`.
   4. **Verified Official Build**: Either auto-approved (`DURANGO_CA_AUTO_APPROVE_ATTESTED=true`) or queued as `pending` for manual owner decision via `GET /admin/ca/requests`, `POST /admin/ca/requests/:server_id/approve`, and `POST /admin/ca/requests/:server_id/reject`.

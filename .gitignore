@@ -10,16 +10,6 @@ __pycache__/
 *.db
 *.sqlite
 
-# Unity 6 cleanroom client build/cache outputs (keep C# source lean)
-/unity6-client/Library/
-/unity6-client/Temp/
-/unity6-client/Obj/
-/unity6-client/Builds/
-/unity6-client/Logs/
-/unity6-client/UserSettings/
-**/bin/
-**/obj/
-
 # Private commercial / CA / ops / internal QA tooling (stay local only)
 /private/
 /.handoff.md

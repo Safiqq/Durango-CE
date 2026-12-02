@@ -1,6 +1,6 @@
 # Architecture Decision Records (ADR)
 
-Concise record of key architectural decisions for the cleanroom Durango-CE platform and the phased boundary toward an original commercial release (full roadmap in [`PHASE2_MASTERPLAN.md`](PHASE2_MASTERPLAN.md)).
+Concise record of key architectural decisions for the cleanroom Durango-CE platform.
 
 ---
 
@@ -64,14 +64,3 @@ Concise record of key architectural decisions for the cleanroom Durango-CE platf
   1. **All-Rights-Reserved Proprietary Commercial** (default draft in `LICENSE`): Full IP control for commercial game/hosting distribution.
   2. **Open-Core / Dual-License (`BSL 1.1` or `AGPLv3` + Commercial)**: Community-hostable `durango-wire`/`durango-server` + commercial licensing for managed hosting, storefront, and proprietary client/assets.
 - **Consequences**: Clear legal separation between Phase 1 non-commercial preservation research and any Phase 2 commercial product.
-
-## ADR-008: Unity 6.3 LTS Layered Architecture & Data-Driven Stories/Quests
-- **Status**: Accepted
-- **Context**: In the legacy client, quest scripts were packed inside opaque binary tables, making the game's narrative impossible to inspect or edit cleanly. Meanwhile, authoritative quest state in `durango-server` lives in [`crates/durango-server/src/quests.rs`](../crates/durango-server/src/quests.rs) (`SLICE_QUEST_DEFS`, 54 quest IDs across Track 2 Story, Track 3 Sunset Horizon, and Weekly Dispatches).
-- **Decision**: Structure [`unity6-client/Assets/`](../unity6-client/Assets) into strict architectural layers:
-  - `Scripts/Core/` (`Wire`, `Net`, `Auth`, `I18n`, `Narrative`): 100% pure C# (zero `UnityEngine` dependency), unit- and E2E-tested via `unity6-client/Tests/DurangoCE.Slice1ATests.csproj`.
-  - `Scripts/Systems/` (`GameBootstrap`, `ServerDirectorySystem`, `StoryQuestSystem`): Runtime domain orchestration (Official CA Trusted Servers + default Local Server + CA submission; Story & Quest state).
-  - `Scripts/World/` (`ExpeditionWorldStage`): Real-time URP 17.3 3D biomes, Blender 5.2 LTS Cycles PBR assets, camera & minimap.
-  - `Scripts/UI/` (`UIStyleTokens`, `DurangoArtCatalog`, `DurangoUIShell`): Production uGUI HUD, Bag, Construction, Sail Chart, and interactive **Expedition Stories & Quests Journal (`J`)**.
-  - `Data/Stories/*.json`: Cleanroom human-readable JSON chapter & quest scripts (`01_prologue_landfall.json`, `02_frontier_expedition.json`, `03_sunset_horizon.json`, `04_weekly_dispatches.json`) mapped 1:1 to `quests.rs` IDs and serialized as `TextAsset[]` into standalone builds.
-- **Consequences**: Every story beat, dialogue transmission, objective, and lore note is human-readable, version-controlled, unit-tested, and decoupled from C# code, while authoritative progression stays on `durango-server`.
