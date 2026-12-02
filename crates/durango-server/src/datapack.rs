@@ -460,8 +460,8 @@ mod tests {
     #[test]
     fn shipped_datapack_template_parses_cleanly() {
         let template_path = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../datapack-template/datapack.json");
-        let raw = fs::read_to_string(&template_path).expect("datapack-template/datapack.json");
+            .join("../../config/datapack-template/datapack.json");
+        let raw = fs::read_to_string(&template_path).expect("config/datapack-template/datapack.json");
         let parsed: DataPackManifest = serde_json::from_str(&raw).expect("valid DataPackManifest");
         assert_eq!(parsed.schema_version, CURRENT_SCHEMA_VERSION);
         assert!(!parsed.pack_id.is_empty());

@@ -13,8 +13,7 @@
 | **Wire Codec** | [`crates/durango-wire`](crates/durango-wire/src/lib.rs) | 24-byte LE header + raw Snappy block-compressed MessagePack frames (`TC_*`) |
 | **Game Server** | [`crates/durango-server`](crates/durango-server/src/lib.rs) | HTTP Gateway (`:8190`), TCP Game Server (`:8191`), **37-table** SQLite WAL persistence, **24-file** `GameCatalog` / `DataPack` loader, CA attestation, `/admin` (+ Statistics & AI Bots), `/wiki`, and `/metrics` |
 | **AI Survivors** | [`crates/durango-bot`](crates/durango-bot/src/lib.rs) | Autonomous Wire/HTTP bot client (`Gatherer`, `Hunter`, `Builder`, `Explorer`, `Crafter`) with A* dry-land pathfinding |
-| **Standalone Gateway** | [`crates/durango-gateway`](crates/durango-gateway/src/lib.rs) | Lightweight HTTP gateway & asset server |
-| **Data Pack Template** | [`datapack-template/datapack.json`](datapack-template/datapack.json) | Content pack manifest starter (`DURANGO_DATA_PACK_DIR`) |
+| **Data Pack Template** | [`config/datapack-template/datapack.json`](config/datapack-template/datapack.json) | Content pack manifest starter (`DURANGO_DATA_PACK_DIR`) |
 | **Client UI Mod** | [`client-mod/HudPolishMod.cs`](client-mod/HudPolishMod.cs) | Consistent HUD/Menu typography & captions, Fatigue `>>`/`<<` arrows, Map `FatigueWidget` rate, Auto Combat targeting/chasing, depleted resource cleanup, Island Market labels, and native ESC Menu/Exit flow |
 
 Every non-CA `durango-server` instance immutably syncs [`http://43.134.94.253:8190/servers.json`](http://43.134.94.253:8190/servers.json) automatically (zero flags needed) so **Select Server** displays both your local server and CA community servers.
@@ -40,11 +39,11 @@ cargo clippy --workspace --all-targets
 #    - Live Community Directory:      http://127.0.0.1:8190/directory
 
 # 5. Validate a Data Pack manifest and SHA-256 digests (optional)
-cargo run -p durango-server -- --validate-datapack datapack-template
+cargo run -p durango-server -- --validate-datapack config/datapack-template
 
 # 6. Local headless E2E & VM deployment (gitignored local ops scripts)
-xvfb-run -a -s "-screen 0 1280x720x24" ./scripts/playtest-e2e.sh
-./scripts/deploy-vps.sh --host 43.134.94.253 --user ubuntu --key ~/.ssh/tencent.pem --skip-data
+xvfb-run -a -s "-screen 0 1280x720x24" ./scripts/qa/playtest-e2e.sh
+./scripts/ops/deploy-vps.sh --host 43.134.94.253 --user ubuntu --key ~/.ssh/tencent.pem --skip-data
 ```
 
 ---

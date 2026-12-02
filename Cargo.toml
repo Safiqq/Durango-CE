@@ -3,6 +3,5 @@ resolver = "2"
 members = [
     "crates/durango-wire",
     "crates/durango-bot",
-    "crates/durango-gateway",
     "crates/durango-server",
 ]

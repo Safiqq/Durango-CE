@@ -6,7 +6,7 @@ Concise record of key architectural decisions for the cleanroom Durango-CE platf
 
 ## ADR-001: Cleanroom Rust Client & Launcher Replacing Legacy Client Patching
 - **Status**: Deferred (Phase 2 — Currently in Phase 1)
-- **Context**: Phase 1 relies on deterministic IL sanitization (`scripts/sanitize_client.py`) and `DurangoCE.ClientMod` (`client-mod/HudPolishMod.cs`) over `.work/client/DurangoV2.exe` paired with the tracked Rust workspace (`durango-wire`, `durango-bot`, `durango-gateway`, `durango-server`) and Wine (`./scripts/play-local.sh` on Linux) while enforcing strict safety rules (never running `DurangoLauncher.exe`, stripping telemetry/webhooks). That legacy-client setup cannot ship commercially and depends on third-party proprietary client assets.
+- **Context**: Phase 1 relies on deterministic IL sanitization (`scripts/client/sanitize_client.py`) and `DurangoCE.ClientMod` (`client-mod/HudPolishMod.cs`) over `.work/client/DurangoV2.exe` paired with the tracked Rust workspace (`durango-wire`, `durango-bot`, `durango-server`) and Wine (`./scripts/play-local.sh` on Linux) while enforcing strict safety rules (never running `DurangoLauncher.exe`, stripping telemetry/webhooks). That legacy-client setup cannot ship commercially and depends on third-party proprietary client assets.
 - **Decision**: In Phase 2, build 100% original cleanroom client crates/apps speaking the `durango-wire` 24-byte + Snappy/MsgPack TCP and HTTP gateway protocols with swappable original `DataPack` assets under an original IP/brand.
 - **Consequences**: Clear legal and technical migration path to zero runtime dependency on `DurangoV2.exe`, `Assembly-CSharp.dll`, or Wine.
 

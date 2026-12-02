@@ -18,7 +18,7 @@ durango-server --validate-datapack <dir>
 ```
 
 ### 1.2 `datapack.json` Manifest Schema (`schema_version = 1`)
-Starter template: [`datapack-template/datapack.json`](../datapack-template/datapack.json).
+Starter template: [`config/datapack-template/datapack.json`](../config/datapack-template/datapack.json).
 
 | Field | Type | Constraints | Description |
 |---|---|---|---|

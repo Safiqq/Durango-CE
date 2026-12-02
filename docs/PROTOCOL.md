@@ -1,6 +1,6 @@
 # Durango-CE Wire & HTTP Protocol Specification
 
-Authoritative reference grounded in [`crates/durango-wire/src/lib.rs`](../crates/durango-wire/src/lib.rs), [`crates/durango-server/src/http.rs`](../crates/durango-server/src/http.rs), [`crates/durango-server/src/tcp.rs`](../crates/durango-server/src/tcp.rs), and [`crates/durango-gateway/src/lib.rs`](../crates/durango-gateway/src/lib.rs).
+Authoritative reference grounded in [`crates/durango-wire/src/lib.rs`](../crates/durango-wire/src/lib.rs), [`crates/durango-server/src/http.rs`](../crates/durango-server/src/http.rs), and [`crates/durango-server/src/tcp.rs`](../crates/durango-server/src/tcp.rs).
 
 ---
 

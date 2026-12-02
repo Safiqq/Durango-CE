@@ -7,7 +7,7 @@
 ## 1. Architecture & Cleanroom Strategy
 
 1. **Keep Git ultra-lean**: Never commit decompiled C# trees, Unity assets, AssetBundles, `.dll`/`.exe` binaries, `.iso` images, or `release/` archives. Never create stale `.handoff.md` dumps or ad-hoc markdown sprawl.
-2. **Authoritative Rust Workspace (`durango-server`, `durango-wire`, `durango-gateway`, `durango-bot`)**:
+2. **Authoritative Rust Workspace (`durango-server`, `durango-wire`, `durango-bot`)**:
    - Cleanroom Rust HTTP Gateway (`:8190`), MsgPack/Snappy TCP Game Server (`:8191`), **37-table** SQLite WAL persistence, CA attestation, `/admin` Operations + **Statistics** console, `/wiki` (`/wiki/data.json`) live encyclopedia, `/metrics`, quests, and persistent AI bot survivors (`durango-bot`).
    - **Data Pack Abstraction (`DURANGO_DATA_PACK_DIR`)**: Self-contained content packs (`datapack.json` + SHA-256 verification + `--validate-datapack <dir>`) decoupling engine binaries from game data, while preserving backward compatibility with `DURANGO_ASSETS_DIR`, `DURANGO_TERRAINS_DIR`, and synthetic fallback mode.
 3. **Private Non-Commercial Legacy Client (`.work/client/` + `client-mod/`) & Linux Playtest Loop**:
@@ -23,9 +23,9 @@
    - Preserve existing `.work/durango.db` save data during local rebuilds unless a destructive schema reset is explicitly approved.
    - After every server or client change, verify all checks in sequence:
      1. `PATH="$HOME/.cargo/bin:$PATH" cargo test --workspace` and `cargo clippy --workspace --all-targets`.
-     2. Build `client-mod/DurangoCE.ClientMod.csproj` cleanly with `/home/safiqq/.dotnet/dotnet build client-mod/DurangoCE.ClientMod.csproj -p:BaseIntermediateOutputPath="$PWD/.work/client-mod-obj/" && rm -rf client-mod/obj` (and refresh `.work/client/` via `python3 scripts/setup-client.py --mod-only` + run headless E2E `xvfb-run -a -s "-screen 0 1280x720x24" ./scripts/playtest-e2e.sh` when modifying client UI).
+     2. Build `client-mod/DurangoCE.ClientMod.csproj` cleanly with `/home/safiqq/.dotnet/dotnet build client-mod/DurangoCE.ClientMod.csproj -p:BaseIntermediateOutputPath="$PWD/.work/client-mod-obj/" && rm -rf client-mod/obj` (and refresh `.work/client/` via `python3 scripts/client/setup-client.py --mod-only` + run headless E2E `xvfb-run -a -s "-screen 0 1280x720x24" ./scripts/qa/playtest-e2e.sh` when modifying client UI).
      3. Rebuild local `durango-server` (`cargo build -p durango-server`) for `./scripts/play-local.sh`.
-     4. Deploy to the live CA VM (`./scripts/deploy-vps.sh --host 43.134.94.253 --key ~/.ssh/tencent.pem --user ubuntu --skip-data`) and verify live endpoints (`GET /status`, `GET /wiki/data.json`, etc.) before reporting completion.
+     4. Deploy to the live CA VM (`./scripts/ops/deploy-vps.sh --host 43.134.94.253 --key ~/.ssh/tencent.pem --user ubuntu --skip-data`) and verify live endpoints (`GET /status`, `GET /wiki/data.json`, etc.) before reporting completion.
 2. **Original Nexon *Durango: Wild Lands* Parity Mandate**:
    - Cross-check loaded `assets/` definitions and authentic Nexon mechanics (gather drops, level-tier scaling, durability & wilderness decay, material tag inheritance/modifiers, status effects & climate resistance, skill research wait timers, titles, clans, unstable factors) instead of inventing shortcuts.
 3. **Strict Security**:

@@ -11,8 +11,8 @@ if ! command -v wine64 >/dev/null 2>&1; then
 fi
 
 if [ ! -f "$CLIENT_DIR/DurangoV2.exe" ]; then
-  echo "[play] Client not found; running scripts/setup-client.py..."
-  python3 "$REPO_ROOT/scripts/setup-client.py"
+  echo "[play] Client not found; running scripts/client/setup-client.py..."
+  python3 "$REPO_ROOT/scripts/client/setup-client.py"
 fi
 
 echo "[play] Launching DurangoV2.exe via wine64 (log: $LOG_FILE)"

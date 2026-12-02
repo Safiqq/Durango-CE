@@ -41,12 +41,12 @@ rm -f .work/vm-servers-url
 
 if [[ ! -f ".work/client/DurangoV2.exe" ]]; then
   echo "[play-local] Setting up Durango-CE client into .work/client/..."
-  python3 scripts/setup-client.py
+  python3 scripts/client/setup-client.py
 else
   MOD_DLL=".work/client/DurangoV2_Data/Managed/DurangoCE.ClientMod.dll"
-  if [[ ! -f "$MOD_DLL" || "client-mod/HudPolishMod.cs" -nt "$MOD_DLL" || "client-mod/AutoPlaytestMod.cs" -nt "$MOD_DLL" || "client-mod/DurangoCE.ClientMod.csproj" -nt "$MOD_DLL" || "scripts/sanitize_client.py" -nt "$MOD_DLL" ]]; then
+  if [[ ! -f "$MOD_DLL" || "client-mod/HudPolishMod.cs" -nt "$MOD_DLL" || "client-mod/AutoPlaytestMod.cs" -nt "$MOD_DLL" || "client-mod/DurangoCE.ClientMod.csproj" -nt "$MOD_DLL" || "scripts/client/sanitize_client.py" -nt "$MOD_DLL" ]]; then
     echo "[play-local] Updating DurangoCE.ClientMod.dll & client assemblies..."
-    python3 scripts/setup-client.py --mod-only
+    python3 scripts/client/setup-client.py --mod-only
   fi
 fi
 

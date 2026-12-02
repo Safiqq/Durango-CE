@@ -25,10 +25,10 @@ import zipfile
 from pathlib import Path
 from typing import Optional
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
+REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 WORK_DIR = REPO_ROOT / ".work"
 CLIENT_DIR = WORK_DIR / "client"
-SANITIZER = REPO_ROOT / "scripts" / "sanitize_client.py"
+SANITIZER = REPO_ROOT / "scripts" / "client" / "sanitize_client.py"
 DEFAULT_ZIP_NAME = "Durango-OffServer-Client-v3.3.6.zip"
 
 SKIP_NAMES = {"DurangoLauncher.exe"}
@@ -356,7 +356,7 @@ def write_local_config(gateway: str, name: str, servers_url: str) -> None:
         f"servers_url={servers_url}\n",
         encoding="utf-8",
     )
-    shutil.copy2(REPO_ROOT / "servers.json", CLIENT_DIR / "servers.json")
+    shutil.copy2(REPO_ROOT / "config" / "servers.json", CLIENT_DIR / "servers.json")
     print(f"[setup] Wrote client config -> {offserver} (gateway={gateway}, servers_url={servers_url or '<default>'})")
 
 

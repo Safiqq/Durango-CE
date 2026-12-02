@@ -20,14 +20,14 @@ cargo clippy --workspace --all-targets
 # 3. Rebuild C# ClientMod cleanly
 "$HOME/.dotnet/dotnet" build client-mod/DurangoCE.ClientMod.csproj \
   -p:BaseIntermediateOutputPath="$PWD/.work/client-mod-obj/" && rm -rf client-mod/obj
-python3 scripts/setup-client.py --mod-only
+python3 scripts/client/setup-client.py --mod-only
 
 # 4. Validate a server Data Pack offline
 cargo run -p durango-server -- --validate-datapack /path/to/datapack
 
 # 5. Headless E2E & VM deployment (gitignored local scripts)
-xvfb-run -a -s "-screen 0 1280x720x24" ./scripts/playtest-e2e.sh
-./scripts/deploy-vps.sh --host 43.134.94.253 --key ~/.ssh/tencent.pem --user ubuntu --skip-data
+xvfb-run -a -s "-screen 0 1280x720x24" ./scripts/qa/playtest-e2e.sh
+./scripts/ops/deploy-vps.sh --host 43.134.94.253 --key ~/.ssh/tencent.pem --user ubuntu --skip-data
 ```
 
 - **Save Safety**: Existing `.work/durango.db` saves are preserved across builds and `play-local.sh` restarts. Never execute unmodified upstream binaries or `DurangoLauncher.exe`.

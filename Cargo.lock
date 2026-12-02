@@ -175,23 +175,6 @@ dependencies = [
  "serde",
  "serde_json",
  "tokio",
- "tracing",
- "uuid",
-]
-
-[[package]]
-name = "durango-gateway"
-version = "0.1.0"
-dependencies = [
- "axum",
- "http-body-util",
- "serde",
- "serde_json",
- "tokio",
- "tower",
- "tracing",
- "tracing-subscriber",
- "uuid",
 ]
 
 [[package]]
