@@ -1,0 +1,42 @@
+DURANGO-CE PROPRIETARY SOFTWARE LICENSE (DRAFT)
+[LEGAL REVIEW REQUIRED BEFORE COMMERCIAL RELEASE]
+
+Copyright (c) 2026 Durango-CE Contributors / Rights Holders. All rights reserved.
+
+NOTICE: THIS IS A DRAFT COMMERCIAL/PROPRIETARY LICENSE PLACEHOLDER PREPARED FOR
+PRE-RELEASE ARCHITECTURE TRANSITION. DO NOT DISTRIBUTE COMMERCIALLY OR ACCEPT
+PAYMENTS UNDER THIS DRAFT WITHOUT PRIOR REVIEW AND APPROVAL BY QUALIFIED LEGAL
+COUNSEL. SEE `docs/ADR.md` (ADR-007) FOR OPEN-CORE / DUAL-LICENSE OPTIONS.
+
+1. Scope of Software
+"Software" means the original cleanroom source code, libraries, server binaries,
+client binaries, launcher binaries, documentation, and starter templates created
+in this repository (including `durango-wire`, `durango-gateway`, `durango-server`,
+`durango-client-core`, `durango-client`, `durango-launcher`, and `datapack-template`).
+
+2. Exclusion of Third-Party & User-Supplied Data Packs
+"Software" expressly excludes any third-party game assets, binary executables,
+localized text, or content supplied separately via `DURANGO_DATA_PACK_DIR`,
+`DURANGO_ASSETS_DIR`, `DURANGO_TERRAINS_DIR`, or `client-assets/`. Users and
+server operators are solely responsible for ensuring they hold valid rights or
+licenses for any Data Pack or asset bundle loaded into the Software.
+
+3. License Grant (Pre-Release Evaluation Only)
+Subject to compliance with these terms, during pre-release development you may
+compile and run the Software solely for internal evaluation, local testing, and
+authorized development.
+
+4. Restrictions
+Except as expressly permitted in writing by the copyright holder (or under a
+separate commercial or open-core license agreement executed after legal review),
+you may not:
+(a) sell, sublicense, rent, lease, or commercially host the Software for profit;
+(b) distribute modified or unmodified commercial builds without written authorization;
+(c) remove or obscure copyright, attribution, or legal-review notices.
+
+5. Disclaimer of Warranty & Limitation of Liability
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE, AND NON-INFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER
+LIABILITY ARISING FROM OR IN CONNECTION WITH THE SOFTWARE.

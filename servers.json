@@ -1,0 +1,12 @@
+{
+  "servers": [
+    {
+      "name": "Durango-CE Community",
+      "gateway": "http://43.134.94.253:8190"
+    },
+    {
+      "name": "Durango-CE Local Server",
+      "gateway": "http://127.0.0.1:8190"
+    }
+  ]
+}

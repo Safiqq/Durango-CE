@@ -1,0 +1,1210 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Durango-CE · Operations</title>
+<style>
+:root{
+  --canvas:#111217;--panel:#181b1f;--panel-hd:#1f2329;--chrome:#22252b;--hover:#262a32;
+  --border:#2c3235;--border-strong:#383f47;--text:#ccccdc;--text-bright:#f0f2f5;--muted:#8e939c;--subtle:#6e737d;
+  --blue:#3274d9;--blue-hi:#5794f2;--orange:#ff9830;--green:#73bf69;--yellow:#fade2a;--red:#f2495c;--purple:#b877d9;
+  --mono:'JetBrains Mono','Fira Code',ui-monospace,SFMono-Regular,Menlo,monospace;
+  --sans:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--canvas);color:var(--text);font-family:var(--sans);font-size:12px;line-height:1.4;-webkit-font-smoothing:antialiased}
+.num{font-variant-numeric:tabular-nums}
+.shell{display:grid;grid-template-columns:52px 1fr;grid-template-rows:44px 1fr;height:100vh;overflow:hidden}
+/* Left Grafana Nav Rail */
+.rail{grid-row:1/3;background:var(--panel);border-right:1px solid var(--border);display:flex;flex-direction:column;align-items:center;padding:8px 0;gap:4px;z-index:30}
+.logo{width:34px;height:34px;display:flex;align-items:center;justify-content:center;margin-bottom:8px;color:var(--orange);border-radius:2px}
+.nav-btn{position:relative;width:40px;height:36px;display:flex;align-items:center;justify-content:center;background:transparent;border:none;color:var(--muted);cursor:pointer;border-radius:2px;transition:background .12s,color .12s}
+.nav-btn:hover{background:var(--hover);color:var(--text-bright)}
+.nav-btn.active{background:rgba(255,152,48,.12);color:var(--text-bright)}
+.nav-btn.active::before{content:'';position:absolute;left:-6px;top:4px;bottom:4px;width:3px;background:var(--orange);border-radius:1px}
+.rail-spacer{flex:1}
+/* Top Grafana Toolbar */
+.topbar{grid-column:2;background:var(--panel);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 12px;gap:10px;min-width:0}
+.crumbs{display:flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.crumbs .sep{color:var(--subtle)}
+.crumbs .cur{color:var(--text-bright);font-weight:600}
+.controls{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.gf-group{display:inline-flex;align-items:stretch;position:relative}
+.gf-group>*{border-radius:0;margin-left:-1px}
+.gf-group>*:first-child{border-radius:2px 0 0 2px;margin-left:0}
+.gf-group>*:last-child{border-radius:0 2px 2px 0}
+input,select,textarea,button{font-family:var(--sans);font-size:12px;background:#111217;color:var(--text);border:1px solid var(--border-strong);border-radius:2px;padding:4px 8px;height:28px;outline:none}
+textarea{height:auto;padding:6px 8px}
+input:focus,select:focus,textarea:focus{border-color:var(--blue-hi);box-shadow:0 0 0 1px var(--blue-hi)}
+button{background:var(--chrome);color:var(--text-bright);cursor:pointer;display:inline-flex;align-items:center;gap:5px;font-weight:500;white-space:nowrap}
+button:hover:not(:disabled){background:var(--hover);border-color:#4b5563}
+button:disabled{opacity:.42;cursor:not-allowed}
+button.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+button.pri:hover:not(:disabled){background:#3d80e6}
+button.danger{background:rgba(242,73,92,.14);border-color:rgba(242,73,92,.5);color:#ff7b89}
+button.danger:hover:not(:disabled){background:var(--red);border-color:var(--red);color:#fff}
+button.warn{background:rgba(250,222,42,.12);border-color:rgba(250,222,42,.4);color:var(--yellow)}
+button.warn:hover:not(:disabled){background:rgba(250,222,42,.24)}
+button.xs{height:22px;padding:0 7px;font-size:11px}
+.icon-btn{width:28px;padding:0;justify-content:center}
+/* Time Picker */
+.tp-wrap{position:relative;display:inline-flex}
+.tp-btn{gap:6px;padding:0 9px;font-size:12px;font-variant-numeric:tabular-nums}
+.tp-btn.zoomed{border-color:var(--blue-hi);color:#dbeafe;background:rgba(50,116,217,.16)}
+.tp-pop{position:absolute;top:33px;right:0;width:270px;background:var(--panel);border:1px solid var(--border-strong);border-radius:2px;box-shadow:0 8px 24px rgba(0,0,0,.55);z-index:60;display:none;flex-direction:column;padding:6px}
+.tp-pop.open{display:flex}
+.tp-hd{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding:4px 6px 6px;border-bottom:1px solid var(--border);margin-bottom:4px;font-weight:600}
+.tp-opt{display:flex;align-items:center;justify-content:space-between;width:100%;height:26px;padding:0 8px;background:transparent;border:none;border-radius:2px;color:var(--text);font-size:12px;text-align:left}
+.tp-opt:hover{background:var(--hover);color:var(--text-bright)}
+.tp-opt.active{background:rgba(50,116,217,.2);color:#fff;font-weight:600}
+.tp-opt .tp-hint{font-family:var(--mono);font-size:10.5px;color:var(--subtle)}
+.tp-abs{margin-top:4px;padding:6px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:6px}
+.tp-abs-lbl{font-family:var(--mono);font-size:11px;color:var(--blue-hi);font-variant-numeric:tabular-nums}
+/* Quiet Grafana Sync Readout */
+.sync-ind{display:inline-flex;align-items:center;gap:6px;padding-left:8px;margin-left:2px;border-left:1px solid var(--border);font-family:var(--mono);font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.sync-dot{width:6px;height:6px;border-radius:50%;background:var(--subtle);flex-shrink:0}
+.sync-ind.ok .sync-dot{background:var(--green)}
+.sync-ind.err{color:var(--red)}
+.sync-ind.err .sync-dot{background:var(--red)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spinning svg{animation:spin .7s linear infinite}
+/* Workspace */
+.work{grid-column:2;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px}
+.view{display:none;flex-direction:column;gap:8px}.view.active{display:flex}
+/* Grafana 12-Col Grid & Panels */
+.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px}
+.c2{grid-column:span 2}.c3{grid-column:span 3}.c4{grid-column:span 4}.c5{grid-column:span 5}.c6{grid-column:span 6}.c7{grid-column:span 7}.c8{grid-column:span 8}.c12{grid-column:span 12}
+@media(max-width:1180px){.c2,.c3{grid-column:span 6}.c4,.c5,.c6,.c7{grid-column:span 12}}
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:2px;display:flex;flex-direction:column;min-width:0}
+.panel-hd{display:flex;align-items:center;justify-content:space-between;padding:6px 10px;border-bottom:1px solid rgba(204,204,220,.06);gap:8px;min-height:30px}
+.panel-title{font-size:12px;font-weight:600;color:var(--text-bright);display:flex;align-items:center;gap:6px;white-space:nowrap}
+.panel-sub{font-size:11px;color:var(--muted);font-weight:400;font-family:var(--mono);font-variant-numeric:tabular-nums}
+.panel-hd-r{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.panel-bd{padding:8px 10px;flex:1;min-width:0}
+.panel-bd.flush{padding:0}
+/* Stat Panel */
+.stat-bd{padding:8px 10px 4px;display:flex;flex-direction:column;justify-content:space-between;min-height:84px;position:relative;overflow:hidden}
+.stat-val{font-family:var(--mono);font-size:24px;font-weight:600;color:var(--text-bright);line-height:1.15;z-index:2;font-variant-numeric:tabular-nums}
+.stat-meta{font-size:11px;color:var(--muted);font-family:var(--mono);margin-top:2px;z-index:2;font-variant-numeric:tabular-nums}
+.spark{width:100%;height:26px;margin-top:4px;display:block}
+.t-green{color:var(--green)}.t-blue{color:var(--blue-hi)}.t-yellow{color:var(--yellow)}.t-red{color:var(--red)}.t-orange{color:var(--orange)}
+/* Time Series Chart */
+.ts-wrap{position:relative;width:100%;height:220px;user-select:none;cursor:crosshair}
+.ts-svg{width:100%;height:100%;display:block}
+.ts-brush{position:absolute;top:14px;bottom:26px;background:rgba(87,148,242,.16);border-left:1px solid var(--blue-hi);border-right:1px solid var(--blue-hi);pointer-events:none;display:none;z-index:10}
+.ts-brush-lbl{position:absolute;top:4px;left:50%;transform:translateX(-50%);background:#111217;border:1px solid var(--blue-hi);color:#dbeafe;font-family:var(--mono);font-size:10.5px;padding:1px 5px;border-radius:2px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ts-tip{position:absolute;top:12px;min-width:176px;max-width:240px;background:rgba(17,18,23,.96);border:1px solid var(--border-strong);border-radius:2px;padding:6px 8px;pointer-events:none;display:none;z-index:20;box-shadow:0 4px 16px rgba(0,0,0,.55);font-family:var(--mono);font-size:11px;font-variant-numeric:tabular-nums}
+.ts-tip-ts{color:var(--text-bright);font-weight:600;padding-bottom:4px;margin-bottom:4px;border-bottom:1px solid var(--border)}
+.ts-tip-row{display:flex;align-items:center;justify-content:space-between;gap:10px;line-height:1.55}
+.ts-tip-k{display:inline-flex;align-items:center;gap:5px;color:var(--text)}
+.ts-tip-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.ts-tip-v{color:var(--text-bright);font-weight:600}
+.ts-legend{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px 7px;border-top:1px solid rgba(204,204,220,.06);flex-wrap:wrap}
+.ts-legend-items{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.leg-btn{height:24px;padding:0 8px;border:1px solid transparent;border-radius:2px;background:transparent;color:var(--text);font-family:var(--mono);font-size:11px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;user-select:none;font-variant-numeric:tabular-nums;transition:background .1s,opacity .12s,border-color .1s}
+.leg-btn:hover{background:var(--hover);border-color:var(--border)}
+.leg-btn.off{opacity:.42;color:var(--subtle)}
+.leg-btn.off .leg-sw{background:var(--subtle)!important}
+.leg-sw{width:11px;height:3px;border-radius:1px;display:inline-block;flex-shrink:0}
+.leg-stats{color:var(--muted);font-size:10.5px;margin-left:2px}
+.leg-stats b{color:var(--text-bright);font-weight:600}
+.leg-btn.off .leg-stats b{color:var(--subtle);font-weight:400}
+.ts-hint{font-family:var(--mono);font-size:10.5px;color:var(--subtle)}
+/* Dense Grafana Table */
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+th,td{padding:5px 9px;border-bottom:1px solid rgba(204,204,220,.07);text-align:left;vertical-align:middle;white-space:nowrap}
+th{background:var(--panel-hd);color:var(--blue-hi);font-size:11px;font-weight:600;border-bottom:1px solid var(--border);position:sticky;top:0}
+tbody tr:hover td{background:rgba(255,255,255,.025)}
+.mono{font-family:var(--mono);font-size:11px;font-variant-numeric:tabular-nums}
+.code-chip{font-family:var(--mono);font-size:11px;background:#111217;border:1px solid var(--border);padding:1px 5px;border-radius:2px;color:#8ab8ff;cursor:pointer;display:inline-block}
+.code-chip:hover{border-color:var(--blue-hi);color:#fff}
+.sub{display:block;font-size:10.5px;color:var(--muted);margin-top:1px}
+.tag{display:inline-block;padding:1px 5px;border-radius:2px;font-family:var(--mono);font-size:10.5px;font-weight:600;border:1px solid transparent}
+.tg-ok{background:rgba(115,191,105,.14);color:var(--green);border-color:rgba(115,191,105,.35)}
+.tg-off{background:rgba(142,147,156,.12);color:var(--muted);border-color:rgba(142,147,156,.25)}
+.tg-info{background:rgba(87,148,242,.14);color:var(--blue-hi);border-color:rgba(87,148,242,.35)}
+.tg-warn{background:rgba(255,152,48,.14);color:var(--orange);border-color:rgba(255,152,48,.35)}
+.tg-err{background:rgba(242,73,92,.14);color:var(--red);border-color:rgba(242,73,92,.4)}
+.tg-purp{background:rgba(184,119,217,.14);color:var(--purple);border-color:rgba(184,119,217,.35)}
+.vital-bar{width:64px;height:3px;background:#111217;border-radius:1px;overflow:hidden;margin-top:3px;border:1px solid rgba(255,255,255,.06)}
+.vital-fill{height:100%;background:var(--green)}
+/* Loki-style Log Stream */
+.loki-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 10px;background:var(--panel-hd);border-bottom:1px solid var(--border)}
+.cat-btn{height:22px;padding:0 7px;font-size:11px;font-family:var(--mono);background:#111217;border:1px solid var(--border);color:var(--muted)}
+.cat-btn.active{background:rgba(50,116,217,.22);border-color:var(--blue-hi);color:#fff}
+.loki-list{font-family:var(--mono);font-size:11.5px;max-height:540px;overflow-y:auto;background:#0e1014;font-variant-numeric:tabular-nums}
+.loki-list.compact{max-height:290px}
+.log-row{display:grid;grid-template-columns:102px 86px 115px 1fr;gap:8px;padding:4px 10px 4px 8px;border-bottom:1px solid rgba(204,204,220,.04);border-left:3px solid var(--subtle);align-items:baseline}
+.log-row:hover{background:rgba(255,255,255,.03)}
+.lv-SERVER{border-left-color:var(--blue-hi)}.lv-WORLD{border-left-color:var(--green)}.lv-BUILD,.lv-DOMAIN{border-left-color:#38bdf8}
+.lv-GATHER,.lv-CRAFT{border-left-color:#2dd4bf}
+.lv-COMBAT{border-left-color:var(--orange)}.lv-MARKET{border-left-color:var(--yellow)}.lv-CHAT{border-left-color:var(--purple)}
+.lv-MODERATION,.lv-AUTH{border-left-color:var(--red)}
+.log-ts{color:var(--subtle)}.log-actor{color:#9ec5fe;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.log-msg{color:var(--text);white-space:normal;word-break:break-word}
+.log-kv{color:var(--muted);margin-left:8px;font-size:10.5px}
+.filter-chip{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 6px;font-family:var(--mono);font-size:10.5px;background:rgba(50,116,217,.16);border:1px solid rgba(87,148,242,.4);color:#9ec5fe;border-radius:2px;cursor:pointer}
+.filter-chip:hover{background:rgba(50,116,217,.28);color:#fff}
+.row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.empty{color:var(--subtle);text-align:center;padding:24px;font-family:var(--mono);font-size:11.5px}
+.toast{position:fixed;right:14px;bottom:14px;background:var(--chrome);border:1px solid var(--blue-hi);color:var(--text-bright);padding:6px 11px;border-radius:2px;font-family:var(--mono);font-size:11.5px;opacity:0;pointer-events:none;transition:opacity .15s;z-index:99}
+.toast.show{opacity:1}
+</style></head><body>
+<div class="shell">
+  <!-- Grafana Left Navigation Rail -->
+  <nav class="rail" aria-label="Navigation">
+    <div class="logo" title="Durango-CE Operations">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+    </div>
+    <button class="nav-btn active" data-view="overview" onclick="setView('overview',this)" title="Dashboards · Server Overview">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+    </button>
+    <button class="nav-btn" data-view="stats" onclick="setView('stats',this)" title="Statistics · Gathering, Economy &amp; Islands">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+    </button>
+    <button class="nav-btn" data-view="players" onclick="setView('players',this)" title="Players &amp; Sessions">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+    </button>
+    <button class="nav-btn" data-view="bots" onclick="setView('bots',this)" title="AI Bots · Spawn / Despawn / Respawn">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4"/><line x1="8" y1="16" x2="8" y2="16"/><line x1="16" y1="16" x2="16" y2="16"/></svg>
+    </button>
+    <button class="nav-btn" data-view="logs" onclick="setView('logs',this)" title="Explore · Live Activity &amp; Audit Logs">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+    </button>
+    <button class="nav-btn" data-view="moderation" onclick="setView('moderation',this)" title="Moderation · Bans &amp; Mutes">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+    </button>
+    <button class="nav-btn" data-view="settings" onclick="setView('settings',this)" title="Administration · Server &amp; Directory">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    </button>
+    <div class="rail-spacer"></div>
+    <a class="nav-btn" href="/wiki" target="_blank" title="Wild Lands Encyclopedia (/wiki)" style="text-decoration:none">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+    </a>
+    <button class="nav-btn" onclick="toggleTokenBox()" title="Admin Token">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+    </button>
+  </nav>
+
+  <!-- Grafana Top Control Bar -->
+  <header class="topbar">
+    <div class="crumbs">
+      <span style="color:var(--muted)">Durango-CE</span>
+      <span class="sep">/</span>
+      <span id="srvName" style="color:var(--muted)">Operations</span>
+      <span class="sep">/</span>
+      <span class="cur" id="crumbView">Server Overview</span>
+    </div>
+    <div class="controls">
+      <div id="authBox" class="gf-group">
+        <input id="tok" type="password" placeholder="Admin Token" style="width:170px" onkeydown="if(event.key==='Enter')connectNow()">
+        <button class="pri" onclick="connectNow()">Connect</button>
+      </div>
+      <!-- Grafana Time Picker Control Group -->
+      <div class="gf-group">
+        <button class="icon-btn" id="tpPrev" onclick="shiftWindow(-1)" title="Move time range backward">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <div class="tp-wrap">
+          <button class="tp-btn" id="tpBtn" onclick="toggleTimePop(event)" title="Select time range">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
+            <span id="tpLabel">Last 5m</span>
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <div class="tp-pop" id="tpPop">
+            <div class="tp-hd">Quick ranges</div>
+            <button type="button" class="tp-opt active" data-range="300" onclick="selectRelRange(300)"><span>Last 5 minutes</span><span class="tp-hint">now-5m</span></button>
+            <button type="button" class="tp-opt" data-range="900" onclick="selectRelRange(900)"><span>Last 15 minutes</span><span class="tp-hint">now-15m</span></button>
+            <button type="button" class="tp-opt" data-range="1800" onclick="selectRelRange(1800)"><span>Last 30 minutes</span><span class="tp-hint">now-30m</span></button>
+            <button type="button" class="tp-opt" data-range="3600" onclick="selectRelRange(3600)"><span>Last 1 hour</span><span class="tp-hint">now-1h</span></button>
+            <button type="button" class="tp-opt" data-range="10800" onclick="selectRelRange(10800)"><span>Last 3 hours</span><span class="tp-hint">now-3h</span></button>
+            <button type="button" class="tp-opt" data-range="21600" onclick="selectRelRange(21600)"><span>Last 6 hours</span><span class="tp-hint">now-6h</span></button>
+            <button type="button" class="tp-opt" data-range="86400" onclick="selectRelRange(86400)"><span>Last 24 hours</span><span class="tp-hint">now-24h</span></button>
+            <div class="tp-abs" id="tpAbsBox" style="display:none">
+              <div class="tp-abs-lbl" id="tpAbsTxt"></div>
+              <button type="button" class="xs pri" onclick="resetToRelative()">Return to relative</button>
+            </div>
+          </div>
+        </div>
+        <button class="icon-btn" id="tpNext" onclick="shiftWindow(1)" title="Move time range forward" disabled>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+        <button class="icon-btn" id="tpZoomOut" onclick="zoomOut()" title="Zoom out time range">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
+        </button>
+      </div>
+      <!-- Refresh Split Button -->
+      <div class="gf-group">
+        <button class="icon-btn" id="refreshBtn" onclick="refresh(true)" title="Refresh dashboard now">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        </button>
+        <select id="refreshSel" onchange="resetTimer()" title="Auto-refresh interval">
+          <option value="auto" selected>Auto</option>
+          <option value="1000">1s</option>
+          <option value="2000">2s</option>
+          <option value="5000">5s</option>
+          <option value="10000">10s</option>
+          <option value="30000">30s</option>
+          <option value="0">Off</option>
+        </select>
+      </div>
+      <!-- Quiet Sync Readout -->
+      <div id="syncInd" class="sync-ind" title="Disconnected">
+        <span class="sync-dot"></span>
+        <span id="syncTxt">--:--:-- UTC</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="work">
+    <!-- VIEW 1: OVERVIEW DASHBOARD -->
+    <section id="v-overview" class="view active">
+      <div class="grid">
+        <div class="panel c2">
+          <div class="panel-hd"><span class="panel-title">Online Players</span><span class="panel-sub" id="sCap">/100</span></div>
+          <div class="stat-bd"><div class="stat-val t-green" id="sOnline">-</div><div class="stat-meta" id="sKnown">0 known chars</div><svg class="spark" id="spOnline" viewBox="0 0 120 26" preserveAspectRatio="none"></svg></div>
+        </div>
+        <div class="panel c2">
+          <div class="panel-hd"><span class="panel-title">Active Sessions</span><span class="panel-sub">HTTP+TCP</span></div>
+          <div class="stat-bd"><div class="stat-val t-blue" id="sSess">-</div><div class="stat-meta" id="sRest">0 resting</div><svg class="spark" id="spSess" viewBox="0 0 120 26" preserveAspectRatio="none"></svg></div>
+        </div>
+        <div class="panel c2">
+          <div class="panel-hd"><span class="panel-title">Events / min</span><span class="panel-sub">audit</span></div>
+          <div class="stat-bd"><div class="stat-val t-orange" id="sEv">-</div><div class="stat-meta" id="sEvPeak">peak 0 in window</div><svg class="spark" id="spEv" viewBox="0 0 120 26" preserveAspectRatio="none"></svg></div>
+        </div>
+        <div class="panel c2">
+          <div class="panel-hd"><span class="panel-title">Active Rules</span><span class="panel-sub">bans/mutes</span></div>
+          <div class="stat-bd"><div class="stat-val" id="sBans">-</div><div class="stat-meta">SQLite blacklist</div><svg class="spark" id="spBans" viewBox="0 0 120 26" preserveAspectRatio="none"></svg></div>
+        </div>
+        <div class="panel c2">
+          <div class="panel-hd"><span class="panel-title">Access Gate</span><span class="panel-sub" id="sReg">Global</span></div>
+          <div class="stat-bd"><div class="stat-val" id="sGate" style="font-size:18px">-</div><div class="stat-meta" id="sDirCnt">1 server in dir</div></div>
+        </div>
+        <div class="panel c2">
+          <div class="panel-hd"><span class="panel-title">Server Uptime</span><span class="panel-sub">durango-rs</span></div>
+          <div class="stat-bd"><div class="stat-val" id="sUp" style="font-size:20px">-</div><div class="stat-meta" id="sStart">since --:--:-- UTC</div></div>
+        </div>
+
+        <!-- Time-Series Telemetry Panel -->
+        <div class="panel c12">
+          <div class="panel-hd">
+            <span class="panel-title">Real-Time Server Telemetry <span class="panel-sub" id="tsWindow">Last 5m · 2s step</span></span>
+            <div class="panel-hd-r">
+              <button type="button" class="xs" id="tsResetZoom" style="display:none" onclick="resetToRelative()">Reset to Live</button>
+              <span class="panel-sub" id="tsPts">0 pts</span>
+            </div>
+          </div>
+          <div class="panel-bd flush">
+            <div class="ts-wrap" id="tsWrap">
+              <svg class="ts-svg" id="tsSvg"></svg>
+              <div class="ts-brush" id="tsBrush"><span class="ts-brush-lbl" id="tsBrushLbl"></span></div>
+              <div class="ts-tip" id="tsTip"></div>
+            </div>
+            <div class="ts-legend" id="tsLegend">
+              <div class="ts-legend-items" id="tsLegendItems"></div>
+              <span class="ts-hint">Click toggle · Shift+click solo · Drag zoom · Dbl-click reset</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Overview World Summary Strip (links to Statistics) -->
+        <div class="panel c3">
+          <div class="panel-hd"><span class="panel-title">Items Gathered</span><button class="xs" onclick="setView('stats',document.querySelector('[data-view=stats]'))">Stats →</button></div>
+          <div class="stat-bd" style="min-height:66px"><div class="stat-val t-green" id="ovGathered">-</div><div class="stat-meta" id="ovGatheredSub">0 human · 0 bot</div></div>
+        </div>
+        <div class="panel c3">
+          <div class="panel-hd"><span class="panel-title">Circulating T-Stone</span><span class="panel-sub">humans</span></div>
+          <div class="stat-bd" style="min-height:66px"><div class="stat-val t-yellow" id="ovTStone">-</div><div class="stat-meta" id="ovTStoneSub">0 market vol · 0 bot</div></div>
+        </div>
+        <div class="panel c3">
+          <div class="panel-hd"><span class="panel-title">Live Dinosaurs</span><span class="panel-sub">loaded islands</span></div>
+          <div class="stat-bd" style="min-height:66px"><div class="stat-val t-orange" id="ovDinos">-</div><div class="stat-meta" id="ovDinosSub">0 alive · 0 spawned total</div></div>
+        </div>
+        <div class="panel c3">
+          <div class="panel-hd"><span class="panel-title">Built &amp; Domains</span><span class="panel-sub">world</span></div>
+          <div class="stat-bd" style="min-height:66px"><div class="stat-val t-blue" id="ovBuilt">-</div><div class="stat-meta" id="ovBuiltSub">0 structures · 0 domains</div></div>
+        </div>
+
+        <!-- Bottom Split: Live Players + Loki Live Tail -->
+        <div class="panel c7">
+          <div class="panel-hd">
+            <span class="panel-title">Live Players &amp; Zones</span>
+            <button class="xs" onclick="setView('players',document.querySelector('[data-view=players]'))">Full Table →</button>
+          </div>
+          <div class="panel-bd flush tbl-wrap">
+            <table><thead><tr><th>Status</th><th>Character</th><th>Account ID</th><th>Zone</th><th>Vitals</th><th>Actions</th></tr></thead><tbody id="ovPlayers"></tbody></table>
+          </div>
+        </div>
+        <div class="panel c5">
+          <div class="panel-hd">
+            <span class="panel-title">Live Event Stream <span class="panel-sub">Loki tail</span> <span id="ovLogFilter"></span></span>
+            <button class="xs" onclick="setView('logs',document.querySelector('[data-view=logs]'))">Explore →</button>
+          </div>
+          <div class="panel-bd flush">
+            <div class="loki-list compact" id="ovLogs"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 1b: WORLD & GAMEPLAY STATISTICS -->
+    <section id="v-stats" class="view">
+      <div class="grid">
+        <div class="panel c2">
+          <div class="panel-hd"><span class="panel-title">Items Gathered</span><span class="panel-sub">SQLite</span></div>
+          <div class="stat-bd"><div class="stat-val t-green" id="stGath">-</div><div class="stat-meta" id="stGathSub">0 human · 0 bot</div></div>
+        </div>
+        <div class="panel c2">
+          <div class="panel-hd"><span class="panel-title">Items Crafted</span><span class="panel-sub">SQLite</span></div>
+          <div class="stat-bd"><div class="stat-val t-blue" id="stCraft">-</div><div class="stat-meta" id="stCraftSub">0 human · 0 bot</div></div>
+        </div>
+        <div class="panel c2">
+          <div class="panel-hd"><span class="panel-title">Structures Built</span><span class="panel-sub">completed</span></div>
+          <div class="stat-bd"><div class="stat-val t-orange" id="stBuild">-</div><div class="stat-meta" id="stBuildSub">0 active world · 0 domains</div></div>
+        </div>
+        <div class="panel c2">
+          <div class="panel-hd"><span class="panel-title">Live Dinosaurs</span><span class="panel-sub">world</span></div>
+          <div class="stat-bd"><div class="stat-val t-yellow" id="stDinoLive">-</div><div class="stat-meta" id="stDinoLiveSub">0 alive · 0 spawned total</div></div>
+        </div>
+        <div class="panel c2">
+          <div class="panel-hd"><span class="panel-title">Dinos Killed</span><span class="panel-sub">combat</span></div>
+          <div class="stat-bd"><div class="stat-val t-red" id="stKill">-</div><div class="stat-meta" id="stKillSub">0 human · 0 bot</div></div>
+        </div>
+        <div class="panel c2">
+          <div class="panel-hd"><span class="panel-title">Human T-Stone</span><span class="panel-sub">supply</span></div>
+          <div class="stat-bd"><div class="stat-val t-green" id="stTStone" style="font-size:19px">-</div><div class="stat-meta" id="stTStoneSub">avg 0 · max 0</div></div>
+        </div>
+
+        <div class="panel c12">
+          <div class="panel-hd">
+            <span class="panel-title">Per-Island Ecology, Players &amp; Infrastructure <span class="panel-sub" id="stIslSub">0 islands</span></span>
+            <div class="row">
+              <label class="row" style="gap:4px;color:var(--muted)"><input id="islOnlyActive" type="checkbox" checked onchange="renderStats(lastSnap)" style="height:auto"> Active / populated only</label>
+              <input id="islSearch" placeholder="Filter island name, zone code, dino..." oninput="renderStats(lastSnap)" style="width:240px">
+            </div>
+          </div>
+          <div class="panel-bd flush tbl-wrap" style="max-height:340px;overflow-y:auto">
+            <table>
+              <thead><tr><th>Island / Zone</th><th>Humans (On/Tot)</th><th>Bots (On/Tot)</th><th>Live Dinos (Alive/Dead)</th><th>Aggro / Docile</th><th>Top Spawned Species</th><th>Structures</th><th>Domains</th><th>Depleted Nodes</th></tr></thead>
+              <tbody id="stIslandTbl"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel c6">
+          <div class="panel-hd"><span class="panel-title">T-Stone &amp; Inventory Economy</span><span class="panel-sub">Humans vs AI Bots</span></div>
+          <div class="panel-bd flush tbl-wrap">
+            <table><thead><tr><th>Metric</th><th>Human Players</th><th>AI Bots / World</th></tr></thead><tbody id="stEconTbl"></tbody></table>
+          </div>
+        </div>
+        <div class="panel c6">
+          <div class="panel-hd"><span class="panel-title">Progression, Clans &amp; Durability Decay</span><span class="panel-sub">SQLite live</span></div>
+          <div class="panel-bd flush tbl-wrap">
+            <table><thead><tr><th>System Metric</th><th>Value</th><th>Notes</th></tr></thead><tbody id="stProgTbl"></tbody></table>
+          </div>
+        </div>
+
+        <div class="panel c6">
+          <div class="panel-hd"><span class="panel-title">Top Gathered Items Leaderboard</span><span class="panel-sub">cumulative</span></div>
+          <div class="panel-bd flush tbl-wrap">
+            <table><thead><tr><th>Item Name</th><th>Prototype ID</th><th>Gathered</th></tr></thead><tbody id="stTopGathTbl"></tbody></table>
+          </div>
+        </div>
+        <div class="panel c6">
+          <div class="panel-hd"><span class="panel-title">Top Crafted Items Leaderboard</span><span class="panel-sub">cumulative</span></div>
+          <div class="panel-bd flush tbl-wrap">
+            <table><thead><tr><th>Item Name</th><th>Prototype ID</th><th>Crafted</th></tr></thead><tbody id="stTopCraftTbl"></tbody></table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: PLAYERS TABLE -->
+    <section id="v-players" class="view">
+      <div class="panel">
+        <div class="panel-hd">
+          <span class="panel-title">Players &amp; Active Sessions <span class="panel-sub" id="plCount">0 total</span></span>
+          <input id="pSearch" placeholder="Filter name, usr_id, zone, IP..." oninput="renderPlayers()" style="width:260px">
+        </div>
+        <div class="panel-bd flush tbl-wrap">
+          <table><thead><tr><th>State</th><th>Character</th><th>Account ID</th><th>Zone Code</th><th>Coords</th><th>Vitals / Wallet</th><th>Client IP</th><th>Actions</th></tr></thead><tbody id="ptbl"></tbody></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2b: AI BOTS -->
+    <section id="v-bots" class="view">
+      <div class="panel">
+        <div class="panel-hd">
+          <span class="panel-title">Spawn New AI Bot Survivor <span class="panel-sub" id="botCapSub">max 12</span></span>
+        </div>
+        <div class="panel-bd row">
+          <input id="botName" placeholder="Bot name (auto [Bot] prefix)" style="min-width:190px">
+          <select id="botArch"><option value="Gatherer">Gatherer</option><option value="Hunter">Hunter</option><option value="Builder">Builder</option><option value="Explorer">Explorer</option><option value="Crafter">Crafter</option></select>
+          <select id="botGender"><option value="male">Male</option><option value="female">Female</option></select>
+          <select id="botJob"><option value="">Auto Job</option><option value="0">0 · Soldier</option><option value="1">1 · Office Worker</option><option value="2">2 · Student</option><option value="3">3 · Homemaker</option><option value="4">4 · Engineer</option><option value="5">5 · Farmer</option><option value="6">6 · Jobless</option><option value="7">7 · Chef</option></select>
+          <button class="pri" onclick="spawnBot()">Spawn New Bot</button>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-hd"><span class="panel-title">Persisted AI Bots <span class="panel-sub" id="botCount">0 persisted</span></span></div>
+        <div class="panel-bd flush tbl-wrap">
+          <table><thead><tr><th>State</th><th>Bot Character</th><th>Archetype</th><th>Job / Gender</th><th>Zone</th><th>T-Stone</th><th>Actions</th></tr></thead><tbody id="botTbl"></tbody></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: EXPLORE LOGS (LOKI) -->
+    <section id="v-logs" class="view">
+      <div class="panel">
+        <div class="panel-hd">
+          <span class="panel-title">Explore · Audit &amp; Activity Logs <span class="panel-sub" id="logCnt">0 lines</span> <span class="panel-sub" id="logDisk"></span></span>
+          <div class="row">
+            <input id="lSearch" placeholder='Log query (player, item, IP, zone)...' oninput="refresh(false)" style="width:240px">
+            <button class="xs" onclick="exportLogs()" title="Download filtered logs as NDJSON">Export .jsonl</button>
+            <button id="tailBtn" class="xs pri" onclick="toggleTail()">Live Tail: ON</button>
+          </div>
+        </div>
+        <div class="loki-bar" id="catPills">
+          <button class="cat-btn active" onclick="setCat('ALL',this)">ALL</button>
+          <button class="cat-btn" onclick="setCat('SERVER',this)">SERVER</button>
+          <button class="cat-btn" onclick="setCat('AUTH',this)">AUTH</button>
+          <button class="cat-btn" onclick="setCat('WORLD',this)">WORLD</button>
+          <button class="cat-btn" onclick="setCat('GATHER',this)">GATHER</button>
+          <button class="cat-btn" onclick="setCat('CRAFT',this)">CRAFT</button>
+          <button class="cat-btn" onclick="setCat('BUILD',this)">BUILD</button>
+          <button class="cat-btn" onclick="setCat('DOMAIN',this)">DOMAIN</button>
+          <button class="cat-btn" onclick="setCat('COMBAT',this)">COMBAT</button>
+          <button class="cat-btn" onclick="setCat('SURVIVAL',this)">SURVIVAL</button>
+          <button class="cat-btn" onclick="setCat('EQUIP',this)">EQUIP</button>
+          <button class="cat-btn" onclick="setCat('ITEM',this)">ITEM</button>
+          <button class="cat-btn" onclick="setCat('SKILL',this)">SKILL</button>
+          <button class="cat-btn" onclick="setCat('SOCIAL',this)">SOCIAL</button>
+          <button class="cat-btn" onclick="setCat('MARKET',this)">MARKET</button>
+          <button class="cat-btn" onclick="setCat('CHAT',this)">CHAT</button>
+          <button class="cat-btn" onclick="setCat('MODERATION',this)">MODERATION</button>
+        </div>
+        <div class="loki-list" id="ltbl"></div>
+      </div>
+    </section>
+
+    <!-- VIEW 4: MODERATION -->
+    <section id="v-moderation" class="view">
+      <div class="panel">
+        <div class="panel-hd"><span class="panel-title">Add Blacklist / Ban / Mute Rule</span></div>
+        <div class="panel-bd row">
+          <select id="btype"><option value="character">Character (+Account)</option><option value="account">Account Key</option><option value="ip">IP / CIDR</option><option value="mute">Chat Mute</option></select>
+          <input id="btarget" placeholder="Character name, account key, or IP/CIDR" style="min-width:240px">
+          <input id="breason" placeholder="Reason (shown to player)" style="min-width:210px">
+          <input id="bhours" type="number" placeholder="Hours (blank=perm)" style="width:140px">
+          <label class="row" style="gap:4px;color:var(--muted)"><input id="bip" type="checkbox" style="height:auto"> Also ban last IP</label>
+          <button class="danger" onclick="addBan()">Apply Rule</button>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-hd"><span class="panel-title">Active Bans &amp; Mutes</span></div>
+        <div class="panel-bd flush tbl-wrap">
+          <table><thead><tr><th>Rule ID</th><th>Type</th><th>Target</th><th>Reason</th><th>Expires</th><th>Action</th></tr></thead><tbody id="btbl"></tbody></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 5: SERVER ADMINISTRATION -->
+    <section id="v-settings" class="view">
+      <div class="panel">
+        <div class="panel-hd"><span class="panel-title">Server Configuration</span></div>
+        <div class="panel-bd" style="display:flex;flex-direction:column;gap:8px">
+          <div class="row">
+            <input id="sname" placeholder="Server Display Name" style="min-width:250px">
+            <input id="jpw" type="password" placeholder="New Join Password (leave blank to keep)" style="min-width:250px">
+            <button class="pri" onclick="saveCfg()">Save Configuration</button>
+            <button onclick="clearPw()">Remove Join Password</button>
+          </div>
+          <textarea id="snotice" rows="2" placeholder="Server Notice / Welcome Banner"></textarea>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-hd"><span class="panel-title">Federated Directory <span class="panel-sub">/servers.json</span></span></div>
+        <div class="panel-bd flush tbl-wrap">
+          <table><thead><tr><th>Server</th><th>Region</th><th>Players</th><th>Access</th><th>Gateway</th><th>Action</th></tr></thead><tbody id="dtbl"></tbody></table>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+<div id="toast" class="toast"></div>
+<script>
+const $=id=>document.getElementById(id);
+let timer=null,logCat='ALL',liveTail=true,cfgLoaded=false,inFlight=false,lastSnap=null;
+let relRangeSecs=300,absWindow=null,zoomStack=[];
+let hoverSeriesKey=null,chartCtx=null,dragState=null;
+const SERIES=[
+  {key:'online',label:'Online Players',color:'#73bf69',defOn:true},
+  {key:'sessions',label:'Active Sessions',color:'#ff9830',defOn:true},
+  {key:'events_1m',label:'Events / min',color:'#5794f2',defOn:true},
+  {key:'resting',label:'Resting Players',color:'#b877d9',defOn:false},
+  {key:'bans',label:'Active Rules',color:'#f2495c',defOn:false}
+];
+const seriesVis=Object.fromEntries(SERIES.map(s=>[s.key,s.defOn]));
+const viewTitles={overview:'Server Overview',stats:'World & Gameplay Statistics',players:'Players & Sessions',bots:'AI Bots',logs:'Explore · Audit Logs',moderation:'Moderation & Blacklist',settings:'Administration'};
+$('tok').value=sessionStorage.getItem('durango_admin_tok')||'';
+const esc=s=>String(s??'').replace(/[&<>"'\\]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','\\':'&#92;'}[c]));
+const pad2=n=>String(n).padStart(2,'0');
+const fmtTime=ts=>{if(!ts)return'-';const d=new Date(ts*1000);return `${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}:${pad2(d.getUTCSeconds())} UTC`;};
+const fmtHm=ts=>{if(!ts)return'--:-- UTC';const d=new Date(ts*1000);return `${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())} UTC`;};
+const fmtMdHm=ts=>{if(!ts)return'-';const d=new Date(ts*1000);return `${pad2(d.getUTCMonth()+1)}-${pad2(d.getUTCDate())} ${fmtHm(ts)}`;};
+const fmtDateTime=ts=>{if(!ts)return'-';const d=new Date(ts*1000);return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth()+1)}-${pad2(d.getUTCDate())} ${fmtTime(ts)}`;};
+const fmtUp=s=>{const d=Math.floor(s/86400),h=Math.floor((s%86400)/3600),m=Math.floor((s%3600)/60),sec=s%60;return d>0?`${d}d ${h}h ${m}m`:h>0?`${h}h ${m}m`:`${m}m ${sec}s`;};
+const fmtDur=s=>{s=Math.max(1,Math.round(s));if(s>=86400&&s%86400===0)return(s/86400)+'d';if(s>=3600&&s%3600===0)return(s/3600)+'h';if(s>=60&&s%60===0)return(s/60)+'m';if(s<60)return s+'s';const m=Math.floor(s/60),r=s%60;return r?`${m}m ${r}s`:`${m}m`;};
+const fmtVal=v=>{if(v>=1e6)return(v/1e6).toFixed(v%1e6===0?0:1)+'M';if(v>=1000)return(v/1000).toFixed(v%1000===0?0:1)+'k';return String(Math.round(v));};
+const hdrs=()=>({'Content-Type':'application/json','X-Admin-Token':$('tok').value});
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._tm);t._tm=setTimeout(()=>t.classList.remove('show'),1800);}
+function copyVal(v,lbl){navigator.clipboard?.writeText(v).then(()=>toast(`Copied ${lbl}: ${v}`)).catch(()=>{});}
+async function api(p,opt={}){const r=await fetch(p,{...opt,headers:{...hdrs(),...(opt.headers||{})}});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('HTTP '+r.status));return j;}
+function setView(id,el){document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));$('v-'+id).classList.add('active');if(el)el.classList.add('active');$('crumbView').textContent=viewTitles[id]||id;if(id==='overview')requestAnimationFrame(()=>renderCurrentChart());}
+function toggleTokenBox(){const b=$('authBox');b.style.display=b.style.display==='none'?'inline-flex':'none';if(b.style.display!=='none')$('tok').focus();}
+function toggleTail(){liveTail=!liveTail;$('tailBtn').textContent='Live Tail: '+(liveTail?'ON':'PAUSED');$('tailBtn').classList.toggle('pri',liveTail);}
+function setCat(c,el){logCat=c;document.querySelectorAll('#catPills .cat-btn').forEach(b=>b.classList.remove('active'));if(el)el.classList.add('active');refresh(false);}
+function clearLogFilters(){logCat='ALL';if($('lSearch'))$('lSearch').value='';document.querySelectorAll('#catPills .cat-btn').forEach(b=>b.classList.toggle('active',b.textContent==='ALL'));refresh(false);}
+function isTyping(){const a=document.activeElement;return a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA')&&a.id!=='pSearch'&&a.id!=='lSearch'&&a.id!=='islSearch';}
+
+function currentSpanSecs(){return absWindow?Math.max(10,absWindow.to-absWindow.from):relRangeSecs;}
+function effectiveMs(){
+  if(absWindow)return 0;
+  const v=$('refreshSel').value;
+  if(v==='0')return 0;
+  if(v==='auto'){const r=relRangeSecs;return r<=300?1000:r<=900?2000:r<=3600?5000:10000;}
+  return parseInt(v,10);
+}
+function updateTimePickerUI(){
+  const lbl=$('tpLabel'),btn=$('tpBtn'),nextBtn=$('tpNext'),absBox=$('tpAbsBox'),rst=$('tsResetZoom');
+  document.querySelectorAll('.tp-opt').forEach(o=>o.classList.toggle('active',!absWindow&&parseInt(o.dataset.range,10)===relRangeSecs));
+  if(absWindow){
+    const txt=`${fmtTime(absWindow.from)} to ${fmtTime(absWindow.to)}`;
+    lbl.textContent=txt;
+    btn.classList.add('zoomed');
+    $('tpAbsTxt').textContent=`Zoomed: ${txt} (${fmtDur(absWindow.to-absWindow.from)})`;
+    absBox.style.display='flex';
+    rst.style.display='inline-flex';
+    const now=lastSnap?.server_time||(Date.now()/1000);
+    nextBtn.disabled=absWindow.to>=now-2;
+  }else{
+    lbl.textContent='Last '+fmtDur(relRangeSecs);
+    btn.classList.remove('zoomed');
+    absBox.style.display='none';
+    rst.style.display='none';
+    nextBtn.disabled=true;
+  }
+}
+function toggleTimePop(ev){ev.stopPropagation();$('tpPop').classList.toggle('open');}
+function selectRelRange(secs){
+  relRangeSecs=secs;absWindow=null;zoomStack=[];
+  $('tpPop').classList.remove('open');
+  updateTimePickerUI();resetTimer();refresh(false);
+}
+function resetToRelative(){
+  absWindow=null;zoomStack=[];
+  $('tpPop').classList.remove('open');
+  updateTimePickerUI();resetTimer();refresh(false);
+}
+function applyAbsWindow(from,to,pushStack=true){
+  const now=lastSnap?.server_time||(Date.now()/1000);
+  to=Math.min(now,to);
+  from=Math.max(to-86400,Math.min(from,to-10));
+  if(pushStack){
+    const cur=absWindow||{from:now-relRangeSecs,to:now,isRel:true};
+    zoomStack.push(cur);
+    if(zoomStack.length>20)zoomStack.shift();
+  }
+  absWindow={from,to};
+  updateTimePickerUI();resetTimer();refresh(false);
+}
+function shiftWindow(dir){
+  const now=lastSnap?.server_time||(Date.now()/1000);
+  if(!absWindow){
+    if(dir<0){
+      const span=relRangeSecs,shift=span*0.5;
+      applyAbsWindow(now-span-shift,now-shift,true);
+    }
+    return;
+  }
+  const span=absWindow.to-absWindow.from,shift=span*0.5*dir;
+  let nf=absWindow.from+shift,nt=absWindow.to+shift;
+  if(nt>=now-1){
+    if(dir>0){resetToRelative();return;}
+    nt=now;nf=nt-span;
+  }
+  applyAbsWindow(nf,nt,false);
+}
+function zoomOut(){
+  if(zoomStack.length){
+    const prev=zoomStack.pop();
+    if(prev.isRel){absWindow=null;updateTimePickerUI();resetTimer();refresh(false);return;}
+    absWindow={from:prev.from,to:prev.to};
+    updateTimePickerUI();resetTimer();refresh(false);
+    return;
+  }
+  const now=lastSnap?.server_time||(Date.now()/1000);
+  if(absWindow){
+    const mid=(absWindow.from+absWindow.to)/2,span=(absWindow.to-absWindow.from)*2;
+    if(span>=86400){selectRelRange(86400);return;}
+    let nt=Math.min(now,mid+span/2),nf=Math.max(nt-86400,nt-span);
+    if(nt>=now-1&&span>=relRangeSecs){resetToRelative();return;}
+    applyAbsWindow(nf,nt,false);
+  }else{
+    const steps=[300,900,1800,3600,10800,21600,86400];
+    const next=steps.find(s=>s>relRangeSecs)||86400;
+    if(next!==relRangeSecs)selectRelRange(next);
+  }
+}
+function resetTimer(){
+  if(timer)clearInterval(timer);
+  const ms=effectiveMs();
+  if(ms>0){timer=setInterval(()=>{if(!isTyping()&&!document.hidden)refresh(false);},ms);}
+}
+function catTag(c){const m={SERVER:'tg-info',AUTH:'tg-err',WORLD:'tg-ok',GATHER:'tg-ok',CRAFT:'tg-info',BUILD:'tg-info',DOMAIN:'tg-info',COMBAT:'tg-warn',SURVIVAL:'tg-ok',EQUIP:'tg-info',ITEM:'tg-info',SKILL:'tg-purp',SOCIAL:'tg-purp',MARKET:'tg-warn',CHAT:'tg-purp',MODERATION:'tg-err'};return `<span class="tag ${m[c]||'tg-off'}">${esc(c)}</span>`;}
+
+function drawSpark(elId,vals,color){
+  const el=$(elId);if(!el)return;
+  if(!vals||vals.length<2){el.innerHTML='';return;}
+  const max=Math.max(2,Math.max(...vals)*1.2),w=120,h=24,gid='spg_'+elId;
+  const pts=vals.map((v,i)=>`${((i/(vals.length-1))*w).toFixed(1)},${(h-(v/max)*(h-3)).toFixed(1)}`).join(' ');
+  el.innerHTML=`<defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${color}" stop-opacity="0.28"/><stop offset="100%" stop-color="${color}" stop-opacity="0.02"/></linearGradient></defs><polygon points="0,${h} ${pts} ${w},${h}" fill="url(#${gid})"/><polyline points="${pts}" fill="none" stroke="${color}" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`;
+}
+
+function niceYAxis(maxVal){
+  if(maxVal<=1)return{yMax:2,ticks:[0,1,2]};
+  if(maxVal<=4)return{yMax:4,ticks:[0,1,2,3,4]};
+  const rough=maxVal/4,pow=Math.pow(10,Math.floor(Math.log10(rough))),norm=rough/pow;
+  let stepMul=1;
+  if(norm>5)stepMul=10;else if(norm>2)stepMul=5;else if(norm>1)stepMul=2;
+  const step=Math.max(1,Math.round(stepMul*pow));
+  const yMax=Math.ceil(maxVal/step)*step;
+  const ticks=[];
+  for(let v=0;v<=yMax;v+=step)ticks.push(v);
+  return{yMax,ticks};
+}
+
+function buildXTicks(from,to,cw){
+  const span=Math.max(1,to-from),targetTicks=Math.max(3,Math.min(9,Math.floor(cw/125)));
+  const candidates=[15,30,60,120,300,600,900,1800,3600,7200,14400];
+  let step=candidates[candidates.length-1];
+  for(const c of candidates){if(span/c<=targetTicks){step=c;break;}}
+  const start=Math.ceil(from/step)*step;
+  const ticks=[];
+  for(let t=start;t<=to;t+=step){if(t>=from&&t<=to)ticks.push(t);}
+  return ticks;
+}
+
+function renderLegend(metrics){
+  const box=$('tsLegendItems');if(!box)return;
+  const hasAny=metrics&&metrics.length>0;
+  box.innerHTML=SERIES.map(s=>{
+    const on=seriesVis[s.key];
+    let stHtml='last: -';
+    if(hasAny){
+      const vals=metrics.map(m=>m[s.key]||0);
+      const last=vals[vals.length-1],mx=Math.max(...vals),avg=vals.reduce((a,b)=>a+b,0)/vals.length;
+      stHtml=`last <b>${fmtVal(last)}</b> · max <b>${fmtVal(mx)}</b> · avg <b>${avg>=10?fmtVal(avg):avg.toFixed(1)}</b>`;
+    }
+    return `<button type="button" class="leg-btn${on?'':' off'}" data-series="${s.key}" title="Click to toggle · Shift+click to solo"><span class="leg-sw" style="background:${s.color}"></span><span>${esc(s.label)}</span><span class="leg-stats">${stHtml}</span></button>`;
+  }).join('');
+}
+
+function renderCurrentChart(){
+  if(!lastSnap)return;
+  drawTimeSeries(lastSnap);
+}
+
+function drawTimeSeries(snap){
+  const svg=$('tsSvg'),wrap=$('tsWrap');if(!svg||!wrap)return;
+  const metrics=snap.metrics||[];
+  const wFrom=snap.window_from??(absWindow?absWindow.from:(snap.server_time-relRangeSecs));
+  const wTo=snap.window_to??(absWindow?absWindow.to:snap.server_time);
+  const stepSecs=snap.metrics_step_secs||2;
+  const span=Math.max(10,wTo-wFrom);
+  const stepLbl=stepSecs>=60?fmtDur(Math.round(stepSecs)):`${Number.isInteger(stepSecs)?stepSecs:stepSecs.toFixed(1)}s`;
+  $('tsWindow').textContent=(absWindow?`Absolute · ${fmtDur(span)}`:`Last ${fmtDur(relRangeSecs)}`)+` · ${stepLbl} step`;
+  $('tsPts').textContent=(snap.metrics_raw_count&&snap.metrics_raw_count>metrics.length)?`${metrics.length}/${snap.metrics_raw_count} pts`:`${metrics.length} pts`;
+  renderLegend(metrics);
+
+  const rect=wrap.getBoundingClientRect();
+  const W=Math.max(360,Math.round(rect.width||1000)),H=Math.max(180,Math.round(rect.height||220));
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+
+  if(!metrics.length){
+    chartCtx=null;
+    svg.innerHTML=`<text x="${W/2}" y="${H/2}" fill="#6e737d" font-size="12" font-family="monospace" text-anchor="middle">Collecting telemetry samples...</text>`;
+    return;
+  }
+  const activeSeries=SERIES.filter(s=>seriesVis[s.key]);
+  if(!activeSeries.length){
+    chartCtx=null;
+    svg.innerHTML=`<text x="${W/2}" y="${H/2}" fill="#8e939c" font-size="12" font-family="monospace" text-anchor="middle">All series hidden — click a parameter below to show it</text>`;
+    return;
+  }
+
+  let maxVal=0;
+  for(const s of activeSeries){for(const m of metrics){const v=m[s.key]||0;if(v>maxVal)maxVal=v;}}
+  const {yMax,ticks:yTicks}=niceYAxis(maxVal);
+  const maxLabelLen=Math.max(...yTicks.map(t=>fmtVal(t).length));
+  const padL=Math.max(36,14+maxLabelLen*7),padR=14,padT=14,padB=26,cw=W-padL-padR,ch=H-padT-padB;
+  const xAt=ts=>padL+Math.max(0,Math.min(1,(ts-wFrom)/span))*cw;
+  const yAt=v=>padT+ch-(v/yMax)*ch;
+  chartCtx={W,H,padL,padR,padT,padB,cw,ch,wFrom,wTo,span,metrics,activeSeries,yMax,xAt,yAt};
+
+  let defs='<defs>';
+  for(const s of activeSeries){
+    defs+=`<linearGradient id="tsg_${s.key}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${s.color}" stop-opacity="0.18"/><stop offset="100%" stop-color="${s.color}" stop-opacity="0.01"/></linearGradient>`;
+  }
+  defs+=`<clipPath id="tsPlotClip"><rect x="${padL}" y="${padT-2}" width="${cw}" height="${ch+4}"/></clipPath></defs>`;
+
+  let grid='';
+  for(const tv of yTicks){
+    const gy=yAt(tv);
+    const isZero=tv===0;
+    grid+=`<line x1="${padL}" y1="${gy.toFixed(1)}" x2="${W-padR}" y2="${gy.toFixed(1)}" stroke="${isZero?'#383f47':'#262b30'}" stroke-dasharray="${isZero?'none':'2,3'}"/>`;
+    grid+=`<text x="${padL-7}" y="${(gy+3.5).toFixed(1)}" fill="#8e939c" font-size="10.5" font-family="JetBrains Mono,monospace" text-anchor="end">${fmtVal(tv)}</text>`;
+  }
+  const xTicks=buildXTicks(wFrom,wTo,cw);
+  const showSec=span<=900;
+  let prevDay=null;
+  for(const t of xTicks){
+    const tx=xAt(t);
+    if(tx<padL+28||tx>W-padR-28)continue;
+    const d=new Date(t*1000),dayKey=`${d.getUTCMonth()}-${d.getUTCDate()}`;
+    const lbl=showSec?fmtTime(t):(prevDay&&prevDay!==dayKey?fmtMdHm(t):fmtHm(t));
+    prevDay=dayKey;
+    grid+=`<line x1="${tx.toFixed(1)}" y1="${padT}" x2="${tx.toFixed(1)}" y2="${padT+ch}" stroke="#1f2429"/>`;
+    grid+=`<text x="${tx.toFixed(1)}" y="${H-7}" fill="#8e939c" font-size="10.5" font-family="JetBrains Mono,monospace" text-anchor="middle">${lbl}</text>`;
+  }
+
+  const gapThreshold=Math.max(stepSecs*4,30);
+  const segments=[];
+  let cur=[];
+  for(const m of metrics){
+    if(cur.length&&m.ts-cur[cur.length-1].ts>gapThreshold){segments.push(cur);cur=[];}
+    cur.push(m);
+  }
+  if(cur.length)segments.push(cur);
+
+  // Draw order: events_1m behind sessions behind online so primary signals remain clear
+  const order=['bans','resting','events_1m','sessions','online'];
+  const drawList=[...activeSeries].sort((a,b)=>order.indexOf(a.key)-order.indexOf(b.key));
+  const activeHover=hoverSeriesKey&&seriesVis[hoverSeriesKey]?hoverSeriesKey:null;
+  let paths='<g clip-path="url(#tsPlotClip)">';
+  for(const s of drawList){
+    const dimmed=activeHover&&activeHover!==s.key;
+    const op=dimmed?0.22:1;
+    const sw=activeHover===s.key?2.4:1.75;
+    paths+=`<g data-series-g="${s.key}" opacity="${op}">`;
+    for(const seg of segments){
+      if(seg.length===1){
+        const p=seg[0];
+        paths+=`<circle cx="${xAt(p.ts).toFixed(1)}" cy="${yAt(p[s.key]||0).toFixed(1)}" r="2.6" fill="${s.color}"/>`;
+      }else{
+        const pts=seg.map(p=>`${xAt(p.ts).toFixed(1)},${yAt(p[s.key]||0).toFixed(1)}`).join(' ');
+        const x0=xAt(seg[0].ts).toFixed(1),x1=xAt(seg[seg.length-1].ts).toFixed(1),yb=(padT+ch).toFixed(1);
+        paths+=`<polygon points="${x0},${yb} ${pts} ${x1},${yb}" fill="url(#tsg_${s.key})"/>`;
+        paths+=`<polyline points="${pts}" fill="none" stroke="${s.color}" stroke-width="${sw}" stroke-linejoin="round"/>`;
+      }
+    }
+    paths+='</g>';
+  }
+  paths+='</g>';
+  const guide=`<g id="tsHoverG" style="display:none;pointer-events:none"></g>`;
+  svg.innerHTML=defs+grid+paths+guide;
+}
+
+function updateSeriesHighlight(){
+  const svg=$('tsSvg');if(!svg)return;
+  const activeHover=hoverSeriesKey&&seriesVis[hoverSeriesKey]?hoverSeriesKey:null;
+  svg.querySelectorAll('[data-series-g]').forEach(g=>{
+    const k=g.getAttribute('data-series-g');
+    const dim=activeHover&&activeHover!==k;
+    g.setAttribute('opacity',dim?'0.22':'1');
+    g.querySelectorAll('polyline').forEach(p=>p.setAttribute('stroke-width',activeHover===k?'2.4':'1.75'));
+  });
+}
+
+function nearestMetric(ts){
+  if(!chartCtx||!chartCtx.metrics.length)return null;
+  const arr=chartCtx.metrics;
+  let lo=0,hi=arr.length-1;
+  while(lo<hi){
+    const mid=(lo+hi)>>1;
+    if(arr[mid].ts<ts)lo=mid+1;else hi=mid;
+  }
+  let best=arr[lo];
+  if(lo>0&&Math.abs(arr[lo-1].ts-ts)<Math.abs(best.ts-ts))best=arr[lo-1];
+  return best;
+}
+
+function showCrosshair(clientX){
+  if(!chartCtx||dragState){hideCrosshair();return;}
+  const wrap=$('tsWrap'),rect=wrap.getBoundingClientRect();
+  const px=clientX-rect.left;
+  const {padL,padR,padT,ch,cw,W,wFrom,span,activeSeries,xAt,yAt}=chartCtx;
+  if(px<padL||px>W-padR){hideCrosshair();return;}
+  const ts=wFrom+((px-padL)/cw)*span;
+  const m=nearestMetric(ts);
+  if(!m){hideCrosshair();return;}
+  const mx=xAt(m.ts);
+  const hg=$('tsHoverG');
+  if(hg){
+    let h=`<line x1="${mx.toFixed(1)}" y1="${padT}" x2="${mx.toFixed(1)}" y2="${padT+ch}" stroke="#6e737d" stroke-width="1" stroke-dasharray="3,3"/>`;
+    for(const s of activeSeries){
+      const cy=yAt(m[s.key]||0);
+      h+=`<circle cx="${mx.toFixed(1)}" cy="${cy.toFixed(1)}" r="3.4" fill="${s.color}" stroke="#111217" stroke-width="1.4"/>`;
+    }
+    hg.innerHTML=h;hg.style.display='inline';
+  }
+  const tip=$('tsTip');
+  tip.innerHTML=`<div class="ts-tip-ts">${fmtTime(m.ts)}</div>`+activeSeries.map(s=>`<div class="ts-tip-row"><span class="ts-tip-k"><span class="ts-tip-dot" style="background:${s.color}"></span>${esc(s.label)}</span><span class="ts-tip-v">${m[s.key]||0}</span></div>`).join('');
+  tip.style.display='block';
+  const tw=tip.offsetWidth||190;
+  const left=(mx+14+tw>W-8)?Math.max(8,mx-tw-14):(mx+14);
+  tip.style.left=left+'px';
+}
+function hideCrosshair(){
+  const hg=$('tsHoverG');if(hg)hg.style.display='none';
+  const tip=$('tsTip');if(tip)tip.style.display='none';
+}
+
+function renderLogsHtml(logs){
+  if(!logs||!logs.length)return '<div class="empty">No matching audit log lines in window.</div>';
+  return logs.map(l=>`<div class="log-row lv-${esc(l.category)}">
+    <span class="log-ts">${fmtTime(l.ts)}</span>
+    <span>${catTag(l.category)}</span>
+    <span class="log-actor" title="${esc(l.actor)}">${esc(l.actor||'system')}</span>
+    <span class="log-msg">${esc(l.summary)}${l.region_code?`<span class="log-kv">zone=${esc(l.region_code)}</span>`:''}${l.actor_ip?`<span class="log-kv">ip=${esc(l.actor_ip)}</span>`:''}</span>
+  </div>`).join('');
+}
+function renderPlayers(){
+  if(!lastSnap)return;
+  const q=($('pSearch')?.value||'').toLowerCase();
+  const onSet=new Set(lastSnap.online.map(p=>p.entity_id));
+  const all=[...lastSnap.online.map(p=>({...p,live:true})),...lastSnap.recent.filter(r=>!onSet.has(r.entity_id)).map(r=>({...r,ip:r.last_ip,live:false}))];
+  $('plCount').textContent=`${lastSnap.online.length} online · ${all.length} total`;
+  const filtered=all.filter(p=>!q||`${p.name} ${p.account_id} ${p.owner_key} ${p.ip||''} ${p.region_code||''} ${p.region_label||''}`.toLowerCase().includes(q));
+  $('ptbl').innerHTML=filtered.length?filtered.map(p=>`<tr>
+    <td>${p.live?'<span class="tag tg-ok">ONLINE</span>':'<span class="tag tg-off">OFFLINE</span>'}${p.is_bot?' <span class="tag tg-purp">BOT</span>':''}${p.is_resting?' <span class="tag tg-info">REST</span>':''}</td>
+    <td><strong style="color:var(--text-bright)">${esc(p.name)}</strong><span class="sub mono">Lv.${p.level||1}</span></td>
+    <td><span class="code-chip" title="Click to copy Account ID" data-act="copy" data-val="${esc(p.owner_key)}" data-lbl="account_id">${esc(p.owner_key)}</span></td>
+    <td><span class="code-chip" title="Click to copy Zone Code" data-act="copy" data-val="${esc(p.region_id)}" data-lbl="zone">${esc(p.region_id)}</span><span class="sub">${esc(p.region_label||'')}</span></td>
+    <td class="mono">${p.live?`(${p.tile_x}, ${p.tile_y})`:'—'}</td>
+    <td class="mono">${p.live?`HP ${Math.round(p.life)} · Fat ${Math.round(p.fatigue)}`:'—'}<span class="sub">${(p.t_stone||0).toLocaleString()} T-Stone</span></td>
+    <td><span class="code-chip" data-act="copy" data-val="${esc(p.ip||'')}" data-lbl="IP">${esc(p.ip||'—')}</span></td>
+    <td class="row">${p.live?`<button class="xs" data-act="kick" data-target="${esc(p.entity_id)}">Kick</button>`:''}
+      <button class="xs danger" data-act="qban" data-btype="character" data-target="${esc(p.name)}">Ban</button>
+      ${p.ip?`<button class="xs danger" data-act="qban" data-btype="ip" data-target="${esc(p.ip)}">Ban IP</button>`:''}
+      <button class="xs warn" data-act="qban" data-btype="mute" data-target="${esc(p.name)}">Mute</button></td>
+  </tr>`).join(''):'<tr><td colspan="8" class="empty">No matching players.</td></tr>';
+
+  $('ovPlayers').innerHTML=all.slice(0,8).length?all.slice(0,8).map(p=>{
+    const hpPct=p.live?Math.max(0,Math.min(100,Math.round(p.life))):0;
+    const vitals=p.live?`<div>HP ${Math.round(p.life)} · Fat ${Math.round(p.fatigue)}</div><div class="vital-bar"><div class="vital-fill" style="width:${hpPct}%"></div></div>`:'—';
+    return `<tr>
+    <td>${p.live?'<span class="tag tg-ok">ONLINE</span>':'<span class="tag tg-off">OFF</span>'}</td>
+    <td><strong style="color:var(--text-bright)">${esc(p.name)}</strong> <span class="mono" style="color:var(--muted)">Lv.${p.level||1}</span></td>
+    <td><span class="code-chip" title="Click to copy Account ID" data-act="copy" data-val="${esc(p.owner_key)}" data-lbl="account_id">${esc(p.owner_key)}</span></td>
+    <td><span class="code-chip" title="${esc(p.region_label||'Click to copy Zone')}" data-act="copy" data-val="${esc(p.region_id)}" data-lbl="zone">${esc(p.region_id)}</span></td>
+    <td class="mono">${vitals}</td>
+    <td class="row">${p.live?`<button class="xs" data-act="kick" data-target="${esc(p.entity_id)}">Kick</button>`:''}<button class="xs danger" data-act="qban" data-btype="character" data-target="${esc(p.name)}">Ban</button></td>
+  </tr>`;}).join(''):'<tr><td colspan="6" class="empty">No players connected yet.</td></tr>';
+}
+async function refresh(forceCfg){
+  if(inFlight)return;
+  inFlight=true;
+  $('refreshBtn')?.classList.add('spinning');
+  try{
+    const q=encodeURIComponent($('lSearch')?.value||'');
+    const maxPts=Math.min(600,Math.max(180,Math.round(($('tsWrap')?.clientWidth||900)/2.5)));
+    let url=`/admin/snapshot?category=${encodeURIComponent(logCat)}&q=${q}&limit=150&max_points=${maxPts}`;
+    if(absWindow)url+=`&from=${absWindow.from.toFixed(2)}&to=${absWindow.to.toFixed(2)}`;
+    else url+=`&range_secs=${relRangeSecs}`;
+    const s=await api(url);
+    lastSnap=s;
+    $('authBox').style.display='none';
+    $('srvName').textContent=s.config.server_name||'Operations';
+    const syncEl=$('syncInd');
+    syncEl.className='sync-ind ok';
+    syncEl.title='Connected · synced '+fmtTime(s.server_time);
+    $('syncTxt').textContent=fmtTime(s.server_time);
+    $('sOnline').textContent=s.online.length;
+    $('sCap').textContent='/'+s.config.max_players;
+    $('sKnown').textContent=`${s.recent.length} known characters`;
+    $('sSess').textContent=s.sessions_count||0;
+    const resting=s.online.filter(p=>p.is_resting).length;
+    $('sRest').textContent=`${resting} resting now`;
+    const lastEv=s.metrics.length?s.metrics[s.metrics.length-1].events_1m:0;
+    const peakEv=s.metrics.length?Math.max(...s.metrics.map(m=>m.events_1m||0)):0;
+    $('sEv').textContent=lastEv;
+    $('sEvPeak').textContent=`peak ${peakEv} in window`;
+    $('sBans').textContent=s.bans.length;
+    $('sBans').className='stat-val '+(s.bans.length>0?'t-red':'t-green');
+    $('sReg').textContent=s.config.region||'Global';
+    $('sGate').innerHTML=s.config.password_required?'<span class="t-orange">PASSWORD</span>':'<span class="t-green">OPEN</span>';
+    $('sDirCnt').textContent=`${(s.directory||[]).length} server(s) in dir`;
+    $('sUp').textContent=fmtUp(s.uptime_secs||0);
+    const startTs=s.started_at||(s.server_time-(s.uptime_secs||0));
+    $('sStart').textContent='since '+fmtTime(startTs);
+
+    drawSpark('spOnline',s.metrics.map(m=>m.online),'#73bf69');
+    drawSpark('spSess',s.metrics.map(m=>m.sessions),'#ff9830');
+    drawSpark('spEv',s.metrics.map(m=>m.events_1m),'#5794f2');
+    drawSpark('spBans',s.metrics.map(m=>m.bans),'#f2495c');
+    updateTimePickerUI();
+    drawTimeSeries(s);
+    renderPlayers();
+    renderBots(s);
+    renderStats(s);
+
+    const searchQ=($('lSearch')?.value||'').trim();
+    const fltParts=[];
+    if(logCat!=='ALL')fltParts.push(logCat);
+    if(searchQ)fltParts.push(`"${searchQ}"`);
+    $('ovLogFilter').innerHTML=fltParts.length?`<button type="button" class="filter-chip" onclick="clearLogFilters()" title="Clear Explore log filter">Filter: ${esc(fltParts.join(' · '))} ×</button>`:'';
+
+    if(liveTail||forceCfg){
+      $('logCnt').textContent=s.logs.length+' lines';
+      const kb=((s.log_disk_bytes||0)/1024).toFixed(1);
+      $('logDisk').textContent=`· ${kb} KB (${s.log_archives||0} .gz archives)`;
+      $('ltbl').innerHTML=renderLogsHtml(s.logs);
+      $('ovLogs').innerHTML=renderLogsHtml(s.logs.slice(0,25));
+    }
+    if(forceCfg||!cfgLoaded){$('sname').value=s.config.server_name||'';$('snotice').value=s.config.notice||'';cfgLoaded=true;}
+    $('btbl').innerHTML=s.bans.length?s.bans.map(b=>`<tr><td class="mono">#${b.id}</td><td><span class="tag tg-err">${esc(b.ban_type.toUpperCase())}</span></td><td><span class="code-chip">${esc(b.target_value)}</span></td><td>${esc(b.reason||'—')}</td><td class="mono">${b.expires_at?fmtDateTime(b.expires_at):'Permanent'}</td><td><button class="xs" data-act="unban" data-id="${b.id}">Unban</button></td></tr>`).join(''):'<tr><td colspan="6" class="empty">No active bans or mutes.</td></tr>';
+    $('dtbl').innerHTML=(s.directory||[]).map(d=>`<tr><td><strong style="color:var(--text-bright)">${esc(d.name)}</strong></td><td class="mono">${esc(d.region)}</td><td class="mono">${d.online_players}/${d.max_players}</td><td>${d.password_required?'<span class="tag tg-warn">LOCKED</span>':'<span class="tag tg-ok">OPEN</span>'}</td><td><span class="code-chip">${esc(d.gateway)}</span></td><td>${d.server_id==='self'?'<span class="mono" style="color:var(--muted)">local-host</span>':`<button class="xs danger" data-act="rmdir" data-id="${esc(d.server_id)}">Remove</button>`}</td></tr>`).join('');
+  }catch(e){
+    const syncEl=$('syncInd');
+    syncEl.className='sync-ind err';
+    syncEl.title=e.message;
+    $('syncTxt').textContent=e.message;
+    $('authBox').style.display='inline-flex';
+  }finally{
+    inFlight=false;
+    $('refreshBtn')?.classList.remove('spinning');
+  }
+}
+async function exportLogs(){
+  const q=encodeURIComponent($('lSearch')?.value||'');
+  const r=await fetch(`/admin/logs/export?category=${encodeURIComponent(logCat)}&q=${q}`,{headers:hdrs()});
+  if(!r.ok){toast('Export failed');return;}
+  const blob=await r.blob(),a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);a.download='durango-audit-logs.jsonl';a.click();
+  URL.revokeObjectURL(a.href);toast('Exported audit logs (.jsonl)');
+}
+async function saveCfg(){const body={server_name:$('sname').value,notice:$('snotice').value};if($('jpw').value)body.join_password=$('jpw').value;await api('/admin/config',{method:'POST',body:JSON.stringify(body)});$('jpw').value='';toast('Configuration saved');refresh(true);}
+async function clearPw(){await api('/admin/config',{method:'POST',body:JSON.stringify({join_password:''})});toast('Join password removed');refresh(true);}
+async function kick(t){await api('/admin/kick',{method:'POST',body:JSON.stringify({target:t})});toast('Player kicked');refresh(false);}
+async function qban(bt,t){const r=prompt('Reason for '+bt+' '+t+':','Violation of server rules');if(r===null)return;await api('/admin/bans',{method:'POST',body:JSON.stringify({ban_type:bt,target:t,reason:r})});toast('Rule applied');refresh(false);}
+async function addBan(){const h=parseFloat($('bhours').value);await api('/admin/bans',{method:'POST',body:JSON.stringify({ban_type:$('btype').value,target:$('btarget').value,reason:$('breason').value,duration_hours:isNaN(h)?null:h,include_ip:$('bip').checked})});$('btarget').value='';toast('Ban/mute rule added');refresh(false);}
+async function unban(id){await api('/admin/bans/'+id,{method:'DELETE'});toast('Removed rule #'+id);refresh(false);}
+async function rmDir(id){await api('/admin/directory/'+encodeURIComponent(id),{method:'DELETE'});toast('Directory entry removed');refresh(false);}
+function renderBots(s){
+  const bots=s.bots||[];
+  const online=bots.filter(b=>b.online).length;
+  if($('botCount'))$('botCount').textContent=`${online} online · ${bots.length} persisted`;
+  if($('botCapSub'))$('botCapSub').textContent=`${online} / ${s.config?.max_bots??12} active`;
+  if(!$('botTbl'))return;
+  $('botTbl').innerHTML=bots.length?bots.map(b=>`<tr>
+    <td>${b.online?'<span class="tag tg-ok">ONLINE</span>':'<span class="tag tg-off">DESPAWNED</span>'}</td>
+    <td><strong style="color:var(--text-bright)">${esc(b.display_name)}</strong><span class="sub mono">${esc(b.bot_id)} · Lv.${b.level||1}</span></td>
+    <td><span class="tag tg-purp">${esc(b.archetype)}</span></td>
+    <td class="mono">Job ${b.job} · ${esc(b.gender)}</td>
+    <td class="mono">${esc(b.region_id)}</td>
+    <td class="mono">${(b.t_stone||0).toLocaleString()}</td>
+    <td class="row">${b.online?`<button class="xs danger" data-act="despawn-bot" data-id="${esc(b.bot_id)}">Despawn</button>`:`<button class="xs pri" data-act="respawn-bot" data-id="${esc(b.bot_id)}">Respawn</button>`}</td>
+  </tr>`).join(''):'<tr><td colspan="7" class="empty">No persisted AI bots yet. Click "Spawn New Bot" above to create one.</td></tr>';
+}
+async function spawnBot(){
+  const jobRaw=$('botJob').value;
+  const body={name:$('botName').value.trim()||null,archetype:$('botArch').value,gender:$('botGender').value,job:jobRaw===''?null:parseInt(jobRaw,10)};
+  const res=await api('/admin/bots/spawn',{method:'POST',body:JSON.stringify(body)});
+  $('botName').value='';
+  toast('Spawned '+(res.bot?.display_name||'AI bot'));
+  refresh(false);
+}
+async function despawnBot(id){await api('/admin/bots/'+encodeURIComponent(id)+'/despawn',{method:'POST'});toast('Bot despawned (saved in SQLite)');refresh(false);}
+async function respawnBot(id){await api('/admin/bots/'+encodeURIComponent(id)+'/respawn',{method:'POST'});toast('Bot respawned');refresh(false);}
+
+function renderStats(s){
+  const st=s?.statistics;
+  if(!st)return;
+  const sm=st.summary||{}, ec=st.economy||{}, pr=st.progression||{};
+  const gTot=(sm.items_gathered_human||0)+(sm.items_gathered_bot||0);
+  const cTot=(sm.items_crafted_human||0)+(sm.items_crafted_bot||0);
+  const bTot=(sm.structures_built_human||0)+(sm.structures_built_bot||0);
+  const kTot=(sm.dinos_killed_human||0)+(sm.dinos_killed_bot||0);
+  const fmtN=v=>(Number(v)||0).toLocaleString();
+
+  if($('ovGathered'))$('ovGathered').textContent=fmtN(gTot);
+  if($('ovGatheredSub'))$('ovGatheredSub').textContent=`${fmtN(sm.items_gathered_human)} human · ${fmtN(sm.items_gathered_bot)} bot`;
+  if($('ovTStone'))$('ovTStone').textContent=fmtVal(ec.t_stone_human_total||0);
+  if($('ovTStoneSub'))$('ovTStoneSub').textContent=`${fmtN(ec.t_stone_market_volume)} mkt vol · ${fmtVal(ec.t_stone_bot_total||0)} bot`;
+  if($('ovDinos'))$('ovDinos').textContent=fmtN(sm.dinos_live_total||0);
+  if($('ovDinosSub'))$('ovDinosSub').textContent=`${fmtN(sm.dinos_live_alive)} alive · ${fmtN(sm.dinos_spawned_total)} spawned total`;
+  if($('ovBuilt'))$('ovBuilt').textContent=fmtN(pr.total_artifacts||0);
+  if($('ovBuiltSub'))$('ovBuiltSub').textContent=`${fmtN(bTot)} built · ${fmtN(pr.active_estates_total)} domains`;
+
+  $('stGath').textContent=fmtN(gTot);
+  $('stGathSub').textContent=`${fmtN(sm.items_gathered_human)} human · ${fmtN(sm.items_gathered_bot)} bot`;
+  $('stCraft').textContent=fmtN(cTot);
+  $('stCraftSub').textContent=`${fmtN(sm.items_crafted_human)} human · ${fmtN(sm.items_crafted_bot)} bot`;
+  $('stBuild').textContent=fmtN(bTot);
+  $('stBuildSub').textContent=`${fmtN(pr.total_artifacts)} world · ${fmtN(pr.active_estates_total)} domains`;
+  $('stDinoLive').textContent=fmtN(sm.dinos_live_total||0);
+  $('stDinoLiveSub').textContent=`${fmtN(sm.dinos_live_alive)} alive · ${fmtN(sm.dinos_live_dead)} dead · ${fmtN(sm.dinos_spawned_total)} spawned`;
+  $('stKill').textContent=fmtN(kTot);
+  $('stKillSub').textContent=`${fmtN(sm.dinos_killed_human)} human · ${fmtN(sm.dinos_killed_bot)} bot`;
+  $('stTStone').textContent=fmtN(ec.t_stone_human_total||0);
+  $('stTStoneSub').textContent=`avg ${fmtN(ec.t_stone_human_avg)} · max ${fmtN(ec.t_stone_human_max)}`;
+
+  $('stEconTbl').innerHTML=`
+    <tr><td>Characters (Persisted / Online)</td><td class="mono">${fmtN(sm.characters_human)} (${fmtN(sm.online_human)} online)</td><td class="mono">${fmtN(sm.characters_bot)} (${fmtN(sm.online_bot)} online)</td></tr>
+    <tr><td>Circulating Wallet T-Stone</td><td class="mono t-green">${fmtN(ec.t_stone_human_total)}</td><td class="mono">${fmtN(ec.t_stone_bot_total)}</td></tr>
+    <tr><td>Starter T-Stone Est. (50k/char)</td><td class="mono">${fmtN(ec.t_stone_starter_human_est)}</td><td class="mono">${fmtN(ec.t_stone_starter_bot_est)}</td></tr>
+    <tr><td>Inventory Bag Items Held</td><td class="mono">${fmtN(ec.inventory_items_human)}</td><td class="mono">${fmtN(ec.inventory_items_bot)} bots · ${fmtN(ec.container_items_total)} in crates</td></tr>
+    <tr><td>Island Market Volume &amp; Trades</td><td class="mono t-yellow">${fmtN(ec.t_stone_market_volume)} T-Stone</td><td class="mono">${fmtN(ec.market_trades_count)} completed trades</td></tr>
+    <tr><td>Active Market Listings / Unclaimed</td><td class="mono">${fmtN(ec.active_market_listings)} (${fmtN(ec.active_market_listed_value)} TS)</td><td class="mono">${fmtN(ec.unclaimed_market_payouts)} unclaimed payouts</td></tr>
+    <tr><td>System Mail T-Stone / Non-Mkt Spend</td><td class="mono">${fmtN(ec.t_stone_mail_granted)} granted</td><td class="mono">${fmtN(ec.t_stone_spent_nonmarket)} spent</td></tr>
+  `;
+
+  $('stProgTbl').innerHTML=`
+    <tr><td>Clans &amp; Membership</td><td class="mono">${fmtN(pr.clans_total)} clans · ${fmtN(pr.clan_members_total)} members</td><td class="mono">${fmtN(pr.active_clan_researches)} active clan buffs</td></tr>
+    <tr><td>Skills &amp; Career Research</td><td class="mono">${fmtN(pr.skills_learned_total)} learned</td><td class="mono">${fmtN(pr.skill_researches_active)} active research timers</td></tr>
+    <tr><td>Quests &amp; Titles</td><td class="mono">${fmtN(pr.quests_completed_total)} quests done</td><td class="mono">${fmtN(pr.titles_unlocked_total)} titles unlocked</td></tr>
+    <tr><td>Domains &amp; Player Structures</td><td class="mono">${fmtN(pr.active_estates_total)} active domains</td><td class="mono">${fmtN(pr.total_artifacts)} placed buildings</td></tr>
+    <tr><td>Durability Decay Destroyed</td><td class="mono t-red">${fmtN(sm.items_decayed_destroyed)} items</td><td class="mono t-red">${fmtN(sm.buildings_decayed_destroyed)} wilderness buildings</td></tr>
+  `;
+
+  const topG=st.top_gathered||[];
+  $('stTopGathTbl').innerHTML=topG.length?topG.map(r=>`<tr><td><strong>${esc(r.display_name)}</strong></td><td><code>${esc(r.prototype_id)}</code></td><td class="mono t-green">${fmtN(r.gathered_count)}</td></tr>`).join(''):'<tr><td colspan="3" class="empty">No items gathered yet.</td></tr>';
+  const topC=st.top_crafted||[];
+  $('stTopCraftTbl').innerHTML=topC.length?topC.map(r=>`<tr><td><strong>${esc(r.display_name)}</strong></td><td><code>${esc(r.prototype_id)}</code></td><td class="mono t-blue">${fmtN(r.crafted_count)}</td></tr>`).join(''):'<tr><td colspan="3" class="empty">No items crafted yet.</td></tr>';
+
+  const q=($('islSearch')?.value||'').toLowerCase();
+  const onlyAct=$('islOnlyActive')?.checked??true;
+  const rawIsl=st.islands||[];
+  const filteredIsl=rawIsl.filter(i=>{
+    const active=(i.online_human+i.online_bot+i.players_human+i.players_bot+i.dinos_total+i.structures_count+i.active_domains+i.depleted_nodes)>0;
+    if(onlyAct&&!active)return false;
+    if(!q)return true;
+    const sp=(i.top_species||[]).map(x=>x.name).join(' ');
+    return `${i.region_label} ${i.region_id} ${sp}`.toLowerCase().includes(q);
+  });
+  $('stIslSub').textContent=`showing ${filteredIsl.length} of ${rawIsl.length} islands`;
+  $('stIslandTbl').innerHTML=filteredIsl.length?filteredIsl.map(i=>`<tr>
+    <td><strong style="color:var(--text-bright)">${esc(i.region_label)}</strong><span class="sub"><span class="code-chip" data-act="copy" data-val="${esc(i.region_id)}" data-lbl="zone">${esc(i.region_id)}</span></span></td>
+    <td class="mono">${i.online_human>0?`<span class="t-green">${i.online_human}</span>`:'0'} / ${fmtN(i.players_human)}</td>
+    <td class="mono">${i.online_bot>0?`<span class="t-blue">${i.online_bot}</span>`:'0'} / ${fmtN(i.players_bot)}</td>
+    <td class="mono">${fmtN(i.dinos_alive)} alive / ${fmtN(i.dinos_dead)} dead</td>
+    <td class="mono"><span class="t-red">${fmtN(i.dinos_aggressive)} aggro</span> · <span class="t-green">${fmtN(i.dinos_docile)} docile</span></td>
+    <td>${(i.top_species||[]).map(sp=>`<span class="tag tg-info">${esc(sp.name)} ×${sp.count}</span>`).join(' ')||'<span class="mono" style="color:var(--muted)">—</span>'}</td>
+    <td class="mono">${fmtN(i.structures_count)}</td>
+    <td class="mono">${fmtN(i.active_domains)}</td>
+    <td class="mono">${fmtN(i.depleted_nodes)}</td>
+  </tr>`).join(''):'<tr><td colspan="9" class="empty">No matching islands with activity yet. Uncheck "Active / populated only" to view all 20 archipelago templates.</td></tr>';
+}
+
+// Interactive Legend: click toggle, Shift+click solo, hover highlight
+$('tsLegendItems').addEventListener('click',ev=>{
+  const btn=ev.target.closest('[data-series]');
+  if(!btn)return;
+  const key=btn.dataset.series;
+  if(ev.shiftKey){
+    const visKeys=SERIES.filter(s=>seriesVis[s.key]).map(s=>s.key);
+    const alreadySolo=visKeys.length===1&&visKeys[0]===key;
+    SERIES.forEach(s=>{seriesVis[s.key]=alreadySolo?s.defOn:(s.key===key);});
+  }else{
+    seriesVis[key]=!seriesVis[key];
+  }
+  renderCurrentChart();
+});
+$('tsLegendItems').addEventListener('mouseover',ev=>{
+  const btn=ev.target.closest('[data-series]');
+  const k=btn?btn.dataset.series:null;
+  if(k!==hoverSeriesKey){hoverSeriesKey=k;updateSeriesHighlight();}
+});
+$('tsLegendItems').addEventListener('mouseleave',()=>{
+  if(hoverSeriesKey!==null){hoverSeriesKey=null;updateSeriesHighlight();}
+});
+
+// Plot interactions: drag-to-zoom brush, hover crosshair, dblclick reset, ctrl/cmd+wheel zoom
+const tsWrapEl=$('tsWrap');
+tsWrapEl.addEventListener('mousedown',ev=>{
+  if(ev.button!==0||!chartCtx)return;
+  const rect=tsWrapEl.getBoundingClientRect();
+  const x=Math.max(chartCtx.padL,Math.min(chartCtx.W-chartCtx.padR,ev.clientX-rect.left));
+  dragState={startX:x,curX:x,rect};
+  hideCrosshair();
+  const b=$('tsBrush');
+  b.style.left=x+'px';b.style.width='0px';b.style.display='block';
+  $('tsBrushLbl').textContent='';
+});
+window.addEventListener('mousemove',ev=>{
+  if(!dragState||!chartCtx)return;
+  const x=Math.max(chartCtx.padL,Math.min(chartCtx.W-chartCtx.padR,ev.clientX-dragState.rect.left));
+  dragState.curX=x;
+  const x0=Math.min(dragState.startX,x),x1=Math.max(dragState.startX,x);
+  const b=$('tsBrush');
+  b.style.left=x0+'px';b.style.width=(x1-x0)+'px';
+  const t0=chartCtx.wFrom+((x0-chartCtx.padL)/chartCtx.cw)*chartCtx.span;
+  const t1=chartCtx.wFrom+((x1-chartCtx.padL)/chartCtx.cw)*chartCtx.span;
+  $('tsBrushLbl').textContent=(x1-x0)>=6?`${fmtTime(t0)} → ${fmtTime(t1)} (${fmtDur(Math.max(10,t1-t0))})`:'';
+});
+window.addEventListener('mouseup',()=>{
+  if(!dragState)return;
+  const {startX,curX}=dragState;
+  dragState=null;
+  $('tsBrush').style.display='none';
+  if(!chartCtx||Math.abs(curX-startX)<6)return;
+  const x0=Math.min(startX,curX),x1=Math.max(startX,curX);
+  let t0=chartCtx.wFrom+((x0-chartCtx.padL)/chartCtx.cw)*chartCtx.span;
+  let t1=chartCtx.wFrom+((x1-chartCtx.padL)/chartCtx.cw)*chartCtx.span;
+  if(t1-t0<10){const mid=(t0+t1)/2;t0=mid-5;t1=mid+5;}
+  applyAbsWindow(t0,t1,true);
+});
+tsWrapEl.addEventListener('mousemove',ev=>{if(!dragState)showCrosshair(ev.clientX);});
+tsWrapEl.addEventListener('mouseleave',hideCrosshair);
+tsWrapEl.addEventListener('dblclick',()=>{if(absWindow)resetToRelative();});
+tsWrapEl.addEventListener('wheel',ev=>{
+  if(!(ev.ctrlKey||ev.metaKey)||!chartCtx)return;
+  ev.preventDefault();
+  const rect=tsWrapEl.getBoundingClientRect();
+  const px=Math.max(chartCtx.padL,Math.min(chartCtx.W-chartCtx.padR,ev.clientX-rect.left));
+  const frac=(px-chartCtx.padL)/chartCtx.cw;
+  const anchor=chartCtx.wFrom+frac*chartCtx.span;
+  const factor=ev.deltaY<0?0.6:1.65;
+  const newSpan=Math.max(10,Math.min(86400,chartCtx.span*factor));
+  applyAbsWindow(anchor-frac*newSpan,anchor+(1-frac)*newSpan,true);
+},{passive:false});
+
+if(typeof ResizeObserver!=='undefined'){
+  new ResizeObserver(()=>{if(lastSnap)renderCurrentChart();}).observe(tsWrapEl);
+}
+window.addEventListener('resize',()=>{if(lastSnap)renderCurrentChart();});
+
+document.addEventListener('click',ev=>{
+  if(!ev.target.closest('.tp-wrap'))$('tpPop')?.classList.remove('open');
+  const el=ev.target.closest('[data-act]');
+  if(!el)return;
+  const act=el.dataset.act;
+  if(act==='copy')copyVal(el.dataset.val||'',el.dataset.lbl||'');
+  else if(act==='kick')kick(el.dataset.target||'');
+  else if(act==='qban')qban(el.dataset.btype||'character',el.dataset.target||'');
+  else if(act==='unban')unban(el.dataset.id||'');
+  else if(act==='rmdir')rmDir(el.dataset.id||'');
+  else if(act==='despawn-bot')despawnBot(el.dataset.id||'');
+  else if(act==='respawn-bot')respawnBot(el.dataset.id||'');
+});
+document.addEventListener('keydown',ev=>{
+  if(ev.key!=='Escape')return;
+  if(dragState){dragState=null;$('tsBrush').style.display='none';return;}
+  if($('tpPop')?.classList.contains('open')){$('tpPop').classList.remove('open');return;}
+  if(absWindow||zoomStack.length)zoomOut();
+});
+
+updateTimePickerUI();
+refresh(true);resetTimer();
+</script></body></html>
