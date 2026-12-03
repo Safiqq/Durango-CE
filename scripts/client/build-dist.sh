@@ -64,13 +64,12 @@ if ! curl -fsS http://127.0.0.1:8190/status >/dev/null 2>&1; then
   SRV_BIN="$REPO_ROOT/target/debug/durango-server"
   if [[ -x "$SRV_BIN" ]]; then
     echo "[Durango] Auto-starting Local Server (127.0.0.1:8190)..."
-    "$SRV_BIN" \
-      --http-bind 127.0.0.1:8190 \
-      --tcp-bind 127.0.0.1:8191 \
-      --db-path "$REPO_ROOT/.work/durango.db" \
-      --assets-dir "$REPO_ROOT/.work/data/assets" \
-      --terrains-dir "$REPO_ROOT/.work/data/terrains" \
-      --locales-dir "$REPO_ROOT/.work/data/locales" \
+    DURANGO_HTTP_BIND="127.0.0.1:8190" \
+    DURANGO_TCP_ADDR="127.0.0.1:8191" \
+    DURANGO_DB_PATH="$REPO_ROOT/.work/durango.db" \
+    DURANGO_ASSETS_DIR="$REPO_ROOT/.work/data/assets" \
+    DURANGO_TERRAINS_DIR="$REPO_ROOT/.work/data/terrains" \
+      "$SRV_BIN" \
       > "$REPO_ROOT/.work/logs/local-server.log" 2>&1 &
     LOCAL_SRV_PID=$!
     for _ in $(seq 1 30); do
@@ -90,13 +89,19 @@ EOF
 
   if [[ -d "$DIST/windows" ]]; then
     write_cfg "$DIST/windows"
+    if [[ -d "$REPO_ROOT/.work/client/DurangoV2_Data/Plugins/x86_64" ]]; then
+      mkdir -p "$DIST/windows/Durango_Data/Plugins/x86_64"
+      cp -an "$REPO_ROOT/.work/client/DurangoV2_Data/Plugins/x86_64/." "$DIST/windows/Durango_Data/Plugins/x86_64/"
+    fi
     cat > "$DIST/windows/Play Durango.bat" << 'EOF'
 @echo off
 setlocal
 cd /d "%~dp0"
 if exist "durango-server.exe" (
   echo [Durango] Starting Local Server on 127.0.0.1:8190...
-  start "" /B "durango-server.exe" --http-bind 127.0.0.1:8190 --tcp-bind 127.0.0.1:8191
+  set DURANGO_HTTP_BIND=127.0.0.1:8190
+  set DURANGO_TCP_ADDR=127.0.0.1:8191
+  start "" /B "durango-server.exe"
   timeout /t 2 /nobreak >nul
 )
 echo [Durango] Launching Durango.exe...
