@@ -81,8 +81,25 @@ if ! curl -fsS http://127.0.0.1:8190/status >/dev/null 2>&1; then
   fi
 fi
 
-cd "$DIR"
-"$DIR/Durango.x86_64" -screen-fullscreen 0 -screen-width 1280 -screen-height 720 -logFile "$LOG_FILE" "$@"
+if [[ "${1:-}" == "--native" ]]; then
+  shift
+  cd "$DIR"
+  "$DIR/Durango.x86_64" -screen-fullscreen 0 -screen-width 1280 -screen-height 720 -logFile "$LOG_FILE" "$@"
+else
+  WIN_DIR="$REPO_ROOT/.work/dist/windows"
+  cd "$WIN_DIR"
+  WINEDEBUG="${WINEDEBUG:--all}" \
+  WINEESYNC="${WINEESYNC:-1}" \
+  WINEFSYNC="${WINEFSYNC:-1}" \
+  DXVK_STATE_CACHE="${DXVK_STATE_CACHE:-1}" \
+  DXVK_LOG_LEVEL="${DXVK_LOG_LEVEL:-none}" \
+  wine64 "$WIN_DIR/Durango.exe" \
+    -force-d3d11 \
+    -screen-fullscreen 0 \
+    -screen-width 1280 \
+    -screen-height 720 \
+    -logFile "Z:${LOG_FILE//\//\\}" "$@"
+fi
 EOF
     chmod +x "$DIST/linux/Durango.sh"
   fi
