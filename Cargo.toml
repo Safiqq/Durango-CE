@@ -1,0 +1,7 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/durango-wire",
+    "crates/durango-bot",
+    "crates/durango-server",
+]

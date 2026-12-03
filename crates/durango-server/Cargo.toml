@@ -1,0 +1,29 @@
+[package]
+name = "durango-server"
+version = "1.0.0"
+edition = "2021"
+description = "Durango: Community Edition HTTP Gateway and TCP Game Server with SQLite persistence"
+
+[features]
+default = ["ca"]
+# Enables Official CA & Trusted Server Directory endpoints (--ca-only).
+# Omit with `--no-default-features` when building/distributing public Community Server binaries.
+ca = []
+
+[dependencies]
+axum = "0.7"
+durango-bot = { path = "../durango-bot" }
+durango-wire = { path = "../durango-wire" }
+flate2 = "1"
+rusqlite = { version = "0.32", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["full"] }
+tracing = "0.1"
+tracing-subscriber = "0.3"
+uuid = { version = "1", features = ["v4"] }
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }
+http-body-util = "0.1"

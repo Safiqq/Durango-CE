@@ -1,0 +1,26 @@
+# Local workspace, upstream archives, build artifacts & backups (never commit)
+/.work/
+/release/
+/target/
+/_backup_2026-11-19/
+/_rust_archive_2026-11-20/
+__pycache__/
+*.pyc
+*.log
+*.db
+*.sqlite
+
+# Private / local-only dev, QA, ops, and internal client tooling
+/private/
+/.handoff.md
+/AGENTS.md
+/GEMINI.md
+/client-mod/
+/docs/ADR.md
+/docs/DATA_AND_SCHEMA.md
+/docs/PROTOCOL.md
+/scripts/client/
+/scripts/play-linux.sh
+/scripts/play-local.sh
+/scripts/qa/
+/scripts/ops/

@@ -1,0 +1,29 @@
+name: Durango-CE CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  rust-verify:
+    name: Test, Clippy & Release Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Run workspace unit & integration tests
+        run: cargo test --workspace
+      - name: Run Clippy correctness checks
+        run: cargo clippy --workspace --all-targets -- -D clippy::correctness
+      - name: Build release binaries (durango-server + durango-setup)
+        run: cargo build --release --bin durango-server --bin durango-setup
+      - name: Validate shipped datapack template
+        run: ./target/release/durango-server --estimate-capacity
