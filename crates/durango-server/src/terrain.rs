@@ -208,10 +208,10 @@ pub struct LoadedTerrain {
 impl LoadedTerrain {
     fn index_natural_tiles(bytes: &[u8]) -> HashMap<(u16, u16), u16> {
         let mut tiles = HashMap::new();
-        if bytes.len() % 6 != 0 {
+        if !bytes.len().is_multiple_of(6) {
             return tiles;
         }
-        for rec in bytes.chunks_exact(6) {
+        for rec in bytes.as_chunks::<6>().0 {
             let x = u16::from_le_bytes([rec[0], rec[1]]);
             let y = u16::from_le_bytes([rec[2], rec[3]]);
             let et = u16::from_le_bytes([rec[4], rec[5]]);
@@ -224,7 +224,7 @@ impl LoadedTerrain {
 
     fn bucket_by_chunk(bytes: &[u8], stride: usize, chunks_x: usize, chunks_y: usize) -> HashMap<(u8, u8), Vec<u8>> {
         let mut map: HashMap<(u8, u8), Vec<u8>> = HashMap::new();
-        if stride < 4 || bytes.len() % stride != 0 {
+        if stride < 4 || !bytes.len().is_multiple_of(stride) {
             return map;
         }
         for rec in bytes.chunks_exact(stride) {
@@ -497,7 +497,7 @@ impl LoadedTerrain {
             return raw.clone();
         }
         let mut out = Vec::with_capacity(raw.len());
-        for rec in raw.chunks_exact(6) {
+        for rec in raw.as_chunks::<6>().0 {
             let x = u16::from_le_bytes([rec[0], rec[1]]);
             let y = u16::from_le_bytes([rec[2], rec[3]]);
             let et = u16::from_le_bytes([rec[4], rec[5]]);
@@ -591,11 +591,10 @@ impl LoadedTerrain {
                         if best_inland.is_none_or(|(bd, _, _)| dist2 < bd) {
                             best_inland = Some((dist2, ux, uy));
                         }
-                    } else if self.is_dry_land(ux, uy) {
-                        if best_dry.is_none_or(|(bd, _, _)| dist2 < bd) {
+                    } else if self.is_dry_land(ux, uy)
+                        && best_dry.is_none_or(|(bd, _, _)| dist2 < bd) {
                             best_dry = Some((dist2, ux, uy));
                         }
-                    }
                 }
             }
             if let Some((_, bx, by)) = best_inland {
@@ -807,7 +806,7 @@ impl LoadedTerrain {
         let cy = (ty / 16) as u8;
         let entry = self.chunk_gardens.entry((cx, cy)).or_default();
         let mut cleaned = Vec::with_capacity(entry.len() + 6);
-        for rec in entry.chunks_exact(6) {
+        for rec in entry.as_chunks::<6>().0 {
             let rx = u16::from_le_bytes([rec[0], rec[1]]);
             let ry = u16::from_le_bytes([rec[2], rec[3]]);
             if (rx, ry) != (tx, ty) {
@@ -1077,7 +1076,7 @@ mod tests {
                 }).0;
                 let garden = t.chunk_garden((nx / 16) as u8, (ny / 16) as u8);
                 assert!(
-                    garden.chunks_exact(6).any(|r| {
+                    garden.as_chunks::<6>().0.iter().any(|r| {
                         u16::from_le_bytes([r[0], r[1]]) == nx
                             && u16::from_le_bytes([r[2], r[3]]) == ny
                             && u16::from_le_bytes([r[4], r[5]]) == 15002
@@ -1088,7 +1087,7 @@ mod tests {
                 removed.insert((nx, ny));
                 let filtered = t.chunk_garden_excluding((nx / 16) as u8, (ny / 16) as u8, &removed);
                 assert!(
-                    filtered.chunks_exact(6).any(|r| {
+                    filtered.as_chunks::<6>().0.iter().any(|r| {
                         u16::from_le_bytes([r[0], r[1]]) == nx
                             && u16::from_le_bytes([r[2], r[3]]) == ny
                             && u16::from_le_bytes([r[4], r[5]]) == 15002
@@ -1107,7 +1106,7 @@ mod tests {
                 }).0;
                 let garden = t.chunk_garden((nx / 16) as u8, (ny / 16) as u8);
                 assert!(
-                    garden.chunks_exact(6).any(|r| {
+                    garden.as_chunks::<6>().0.iter().any(|r| {
                         u16::from_le_bytes([r[0], r[1]]) == nx
                             && u16::from_le_bytes([r[2], r[3]]) == ny
                             && u16::from_le_bytes([r[4], r[5]]) == 15001

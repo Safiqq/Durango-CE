@@ -6253,7 +6253,7 @@ chunks:
         let unauth_cancel = app
             .clone()
             .oneshot(
-                Request::post(&format!("/players/{eid}/cancel_player_deletion"))
+                Request::post(format!("/players/{eid}/cancel_player_deletion"))
                     .body(Body::from("reason=test"))
                     .unwrap(),
             )
@@ -6264,7 +6264,7 @@ chunks:
         let auth_cancel = app
             .clone()
             .oneshot(
-                Request::post(&format!("/players/{eid}/cancel_player_deletion"))
+                Request::post(format!("/players/{eid}/cancel_player_deletion"))
                     .header(header::AUTHORIZATION, &tok)
                     .body(Body::from("reason=test"))
                     .unwrap(),
@@ -6282,7 +6282,7 @@ chunks:
         let pinfo_resp = app
             .clone()
             .oneshot(
-                Request::get(&format!("/players/{eid}"))
+                Request::get(format!("/players/{eid}"))
                     .header(header::AUTHORIZATION, &tok)
                     .body(Body::empty())
                     .unwrap(),

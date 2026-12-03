@@ -516,12 +516,12 @@ async fn on_event_inner(
             region_id,
             entity_type,
             blueprint_id,
-        } => {
-            if *entity_type == 9100
+        }
+            if (*entity_type == 9100
                 || *entity_type == 9450
                 || blueprint_id.contains("camp_radio_station")
-                || blueprint_id.contains("warphole")
-            {
+                || blueprint_id.contains("warphole"))
+            => {
                 advance_missions(
                     state,
                     entity_id,
@@ -534,7 +534,6 @@ async fn on_event_inner(
                 )
                 .await;
             }
-        }
         _ => {}
     }
 
@@ -758,7 +757,7 @@ async fn on_event_inner(
             "mainstory_chapter1_5" => {
                 match &event {
                     QuestEvent::Gather { natural_type, .. }
-                        if matches!(natural_type, 11226 | 11227 | 11228) =>
+                        if matches!(natural_type, 11226..=11228) =>
                     {
                         next_prog = (rec.progress + 1).min(rec.goal_count);
                     }
@@ -766,7 +765,7 @@ async fn on_event_inner(
                         entity_type,
                         blueprint_id,
                         ..
-                    } if matches!(entity_type, 11226 | 11227 | 11228)
+                    } if matches!(entity_type, 11226..=11228)
                         || blueprint_id == "fallen_survivor" =>
                     {
                         next_prog = (rec.progress + 1).min(rec.goal_count);

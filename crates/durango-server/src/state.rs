@@ -160,19 +160,30 @@ pub struct SessionEntry {
 }
 
 pub const SERVER_VERSION: &str = "1.0.0";
-pub const CANONICAL_REGIONS: &[&str] = &[
-    "Global", "NA", "EU", "SEA", "APAC", "SA", "OCE", "JP", "KR",
-];
+pub const CANONICAL_REGIONS: &[&str] = &["Global", "NA", "EU", "AS", "SA", "OC"];
 pub const MIN_COMMUNITY_MAX_PLAYERS: usize = 1;
 pub const MAX_COMMUNITY_MAX_PLAYERS: usize = 500;
 
-/// Normalizes a region string to a canonical Durango-CE region tag.
+/// Normalizes a region string to one of the 6 canonical Durango-CE region codes:
+/// `Global`, `NA` (North America), `EU` (Europe), `AS` (Asia), `SA` (South America), `OC` (Oceania).
 pub fn normalize_canonical_region(raw: &str) -> Option<&'static str> {
     let trimmed = raw.trim();
-    CANONICAL_REGIONS
+    if let Some(exact) = CANONICAL_REGIONS
         .iter()
         .copied()
         .find(|r| r.eq_ignore_ascii_case(trimmed))
+    {
+        return Some(exact);
+    }
+    // Map legacy sub-region codes cleanly into the 6 canonical regions
+    match trimmed.to_ascii_uppercase().as_str() {
+        "SEA" | "APAC" | "JP" | "KR" | "ASIA" => Some("AS"),
+        "OCE" | "OCEANIA" | "AU" => Some("OC"),
+        "US" | "USA" | "NORTH AMERICA" => Some("NA"),
+        "EUROPE" => Some("EU"),
+        "SOUTH AMERICA" | "LATAM" | "BR" => Some("SA"),
+        _ => None,
+    }
 }
 
 /// Validates that a Community Server complies with canonical Durango-CE CA rules:
@@ -234,6 +245,23 @@ pub fn validate_community_server_rules(
     Ok(canon_region)
 }
 
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct MarketIndexItem {
+    pub prototype: String,
+    pub name: String,
+    pub avg_price: i64,
+    pub min_price: i64,
+    pub max_price: i64,
+    pub volume: u64,
+}
+
+#[derive(Debug, Clone)]
+pub struct MarketIndexReport {
+    pub server_id: String,
+    pub updated_at: f64,
+    pub items: Vec<MarketIndexItem>,
+}
+
 pub const SESSION_TTL_SECS: f64 = 86_400.0;
 pub const TEMP_CHAR_TTL_SECS: f64 = 7_200.0;
 
@@ -277,7 +305,7 @@ pub fn sha256(data: &[u8]) -> [u8; 32] {
         padded.push(0);
     }
     padded.extend_from_slice(&bit_len.to_be_bytes());
-    for chunk in padded.chunks_exact(64) {
+    for chunk in padded.as_chunks::<64>().0 {
         let mut w = [0u32; 64];
         for (i, word) in w.iter_mut().take(16).enumerate() {
             let j = i * 4;
@@ -1194,6 +1222,7 @@ pub struct ServerState {
     pub seeded_animal_regions: Arc<RwLock<HashSet<String>>>,
     pub seeded_poi_regions: Arc<RwLock<HashSet<String>>>,
     pub directory_servers: Arc<RwLock<HashMap<String, DirectoryServerEntry>>>,
+    pub market_index_reports: Arc<RwLock<HashMap<String, MarketIndexReport>>>,
     pub metrics_history: Arc<RwLock<VecDeque<MetricSample>>>,
     pub metrics_archive: Arc<RwLock<VecDeque<MetricSample>>>,
     metrics_archive_writes: Arc<AtomicU64>,
@@ -1315,6 +1344,7 @@ impl ServerState {
             seeded_animal_regions: Arc::new(RwLock::new(HashSet::new())),
             seeded_poi_regions: Arc::new(RwLock::new(HashSet::new())),
             directory_servers: Arc::new(RwLock::new(HashMap::new())),
+            market_index_reports: Arc::new(RwLock::new(HashMap::new())),
             metrics_history: Arc::new(RwLock::new(initial_metrics)),
             metrics_archive: Arc::new(RwLock::new(initial_archive)),
             metrics_archive_writes: Arc::new(AtomicU64::new(1)),
@@ -1637,7 +1667,7 @@ impl ServerState {
             })
             .cloned()
             .collect();
-        remotes.sort_by(|a, b| a.name.to_ascii_lowercase().cmp(&b.name.to_ascii_lowercase()));
+        remotes.sort_by_key(|a| a.name.to_ascii_lowercase());
         list.extend(remotes);
         list
     }
@@ -2332,7 +2362,7 @@ impl ServerState {
         if is_safe_tamed {
             return 0;
         }
-        match level.clamp(1, 60) {
+        match level.clamp(1, 80) {
             1..=15 => 1,
             16..=20 => 2,
             21..=25 => 3,
@@ -2344,6 +2374,15 @@ impl ServerState {
             51..=55 => 9,
             _ => 10,
         }
+    }
+
+    /// Computes the floating-point `unstable_factor` multiplier (`1.0` on Tamed islands,
+    /// `1.08..=1.80` on Unstable islands) used in Nexon `animal.json` HP/ATK formulas.
+    pub fn unstable_stat_multiplier(region_id: &str, level: i32) -> f32 {
+        let lower = region_id.to_ascii_lowercase();
+        let is_tamed = lower.contains("tamed") || lower.starts_with("pe");
+        let tier = Self::unstable_factor_for_level(level, is_tamed);
+        1.0 + (tier as f32) * 0.08
     }
 
     pub async fn active_seasonal_events(
@@ -2370,14 +2409,16 @@ impl ServerState {
     ) -> LiveAnimal {
         let wx = f32::from(tile_x) * 200.0;
         let wy = f32::from(tile_y) * 200.0;
+        let unstable_factor = ServerState::unstable_stat_multiplier(region_id, level);
+        let (scaled_hp, scaled_atk) = spec.scaled_stats(level, unstable_factor);
         LiveAnimal {
             entity_id: id,
             region_id: region_id.to_string(),
             entity_type: spec.entity_type,
             name: spec.name,
             level,
-            hp: spec.max_hp,
-            max_hp: spec.max_hp,
+            hp: scaled_hp,
+            max_hp: scaled_hp,
             home_x: wx,
             home_y: wy,
             pos_x: wx,
@@ -2397,7 +2438,7 @@ impl ServerState {
             battle_stand_motion: spec.battle_stand_motion,
             attack_motion: spec.attack_motion,
             attacks: spec.attacks,
-            attack_damage: spec.attack_damage,
+            attack_damage: scaled_atk,
             next_wander_at,
             stop_walking_at: 0.0,
             stand_at: 0.0,

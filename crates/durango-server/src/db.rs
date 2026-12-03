@@ -4918,7 +4918,7 @@ impl Database {
             );
             // Prune hot SQLite table only every 100 inserts instead of every single event.
             let n = self.audit_insert_count.fetch_add(1, Ordering::Relaxed);
-            if n % 100 == 0 {
+            if n.is_multiple_of(100) {
                 let _ = conn.execute(
                     "DELETE FROM audit_logs WHERE id < (SELECT COALESCE(MAX(id), 0) - ?1 FROM audit_logs)",
                     params![AUDIT_HOT_MAX_ROWS],

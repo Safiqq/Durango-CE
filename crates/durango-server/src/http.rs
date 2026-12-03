@@ -188,6 +188,8 @@ pub fn build_http_router(state: ServerState) -> Router {
         )
         .route("/api/ca/register", post(post_ca_register))
         .route("/api/ca/status", get(get_ca_status))
+        .route("/api/ca/market-index", post(post_ca_market_index))
+        .route("/api/market-index", get(get_market_index))
         .layer(middleware::from_fn(move |req, next| {
             rate_limit_layer(dir_limiter.clone(), "dir", DIRECTORY_RATE_LIMIT_PER_MIN, req, next)
         }));
@@ -2121,6 +2123,123 @@ async fn post_directory_heartbeat(
     };
     state.upsert_directory_server(entry).await;
     Json(json!({ "ok": true, "server_id": sid, "verified": verified_flag == Some(true) })).into_response()
+}
+
+#[derive(Deserialize)]
+struct CaMarketIndexPushReq {
+    server_id: String,
+    items: Vec<crate::state::MarketIndexItem>,
+}
+
+/// Read-only Federated Market Price Index ingestion (`POST /api/ca/market-index`).
+/// Only trusted servers currently listed in the CA directory may push anonymized sale averages.
+async fn post_ca_market_index(
+    State(state): State<ServerState>,
+    Json(req): Json<CaMarketIndexPushReq>,
+) -> Response {
+    if !state.config.role.serves_ca() {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(json!({ "error": "not_a_ca" })),
+        )
+            .into_response();
+    }
+    let sid = req.server_id.trim().to_string();
+    let is_trusted = state.directory_servers.read().await.contains_key(&sid);
+    if sid.is_empty() || !is_trusted {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(json!({
+                "error": "untrusted_market_reporter",
+                "reason": "server_must_be_active_in_ca_directory"
+            })),
+        )
+            .into_response();
+    }
+    let sanitized: Vec<crate::state::MarketIndexItem> = req
+        .items
+        .into_iter()
+        .filter(|it| {
+            !it.prototype.trim().is_empty()
+                && it.prototype.len() <= 96
+                && it.avg_price > 0
+                && it.min_price > 0
+                && it.max_price >= it.min_price
+                && it.volume > 0
+        })
+        .take(250)
+        .collect();
+    let count = sanitized.len();
+    let now = ServerState::now_unix_secs();
+    let mut map = state.market_index_reports.write().await;
+    map.retain(|_, r| now - r.updated_at <= 600.0);
+    map.insert(
+        sid.clone(),
+        crate::state::MarketIndexReport {
+            server_id: sid,
+            updated_at: now,
+            items: sanitized,
+        },
+    );
+    Json(json!({ "ok": true, "accepted_items": count })).into_response()
+}
+
+/// Public Read-Only Federated Market Price Index (`GET /api/market-index`).
+/// Aggregates anonymized prices across all trusted Community Servers (zero dupe risk).
+async fn get_market_index(State(state): State<ServerState>) -> Response {
+    let now = ServerState::now_unix_secs();
+    let reports = state.market_index_reports.read().await;
+    let mut agg: std::collections::BTreeMap<String, (String, i128, i64, i64, u64, usize)> =
+        std::collections::BTreeMap::new();
+    let mut active_servers = 0usize;
+    for r in reports.values() {
+        if now - r.updated_at > 600.0 {
+            continue;
+        }
+        active_servers += 1;
+        for it in &r.items {
+            let entry = agg.entry(it.prototype.clone()).or_insert_with(|| {
+                (it.name.clone(), 0, i64::MAX, 0, 0, 0)
+            });
+            entry.1 += (it.avg_price as i128) * (it.volume as i128);
+            entry.2 = entry.2.min(it.min_price);
+            entry.3 = entry.3.max(it.max_price);
+            entry.4 += it.volume;
+            entry.5 += 1;
+        }
+    }
+    let items: Vec<Value> = agg
+        .into_iter()
+        .map(|(proto, (name, weighted_sum, min_p, max_p, vol, srv_cnt))| {
+            let avg_p = if vol > 0 {
+                (weighted_sum / (vol as i128)) as i64
+            } else {
+                0
+            };
+            json!({
+                "prototype": proto,
+                "name": name,
+                "avg_price": avg_p,
+                "min_price": min_p,
+                "max_price": max_p,
+                "volume": vol,
+                "servers": srv_cnt
+            })
+        })
+        .collect();
+    (
+        [
+            (header::ACCESS_CONTROL_ALLOW_ORIGIN, "*"),
+            (header::CACHE_CONTROL, "public, max-age=30"),
+        ],
+        Json(json!({
+            "version": crate::state::SERVER_VERSION,
+            "mode": "read_only_index",
+            "contributing_servers": active_servers,
+            "items": items
+        })),
+    )
+        .into_response()
 }
 
 #[derive(Deserialize)]

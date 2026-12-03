@@ -1410,7 +1410,7 @@ pub async fn run_wildlife_ai_loop(state: ServerState, interval_ms: u64) {
         // Keep DB survival flushed smoothly, and only push TC_SURVIVAL when resting gauges finish
         // or the player stops/dies — TC_REST_ON already sent the full continuous linear ramp so
         // avoiding redundant mid-ramp TC_SURVIVAL packets prevents HyperGaugeViewer.SetSmooth dips.
-        if decay_tick_counter % 2 == 0 {
+        if decay_tick_counter.is_multiple_of(2) {
             let rest_now = ServerState::now_unix_secs();
             let mut rest_updates: Vec<(mpsc::Sender<Vec<u8>>, SurvivalMsg, bool)> = Vec::new();
             let mut db_survival_flushes: Vec<(String, f32, f32, f32, f32)> = Vec::new();
@@ -1487,7 +1487,7 @@ pub async fn run_wildlife_ai_loop(state: ServerState, interval_ms: u64) {
         }
 
         // Periodic wilderness building durability decay (~every 60 ticks = 30s) offloaded cleanly.
-        if decay_tick_counter % 60 == 0 {
+        if decay_tick_counter.is_multiple_of(60) {
             let st_decay = state.clone();
             let regions_vec: Vec<String> = active_regions.iter().cloned().collect();
             tokio::spawn(async move {
@@ -1555,7 +1555,7 @@ pub async fn run_wildlife_ai_loop(state: ServerState, interval_ms: u64) {
         }
 
         // Periodic player bag item decay (~every 120 ticks = 60s), auto-destroying items at 0 durability.
-        if decay_tick_counter % 120 == 0 {
+        if decay_tick_counter.is_multiple_of(120) {
             let st_bag = state.clone();
             tokio::spawn(async move {
                 let bag_now = ServerState::now_unix_secs();
@@ -1608,7 +1608,7 @@ pub async fn run_wildlife_ai_loop(state: ServerState, interval_ms: u64) {
         }
 
         // Environmental water/campfire status effects & biome climate fatigue (~every 20 ticks = 10s)
-        if decay_tick_counter % 20 == 0 {
+        if decay_tick_counter.is_multiple_of(20) {
             let st_env = state.clone();
             tokio::spawn(async move {
                 let env_now = ServerState::now_unix_secs();
@@ -1750,7 +1750,7 @@ pub async fn run_wildlife_ai_loop(state: ServerState, interval_ms: u64) {
         }
 
         let now = ServerState::now_unix_secs();
-        if decay_tick_counter % 120 == 0 {
+        if decay_tick_counter.is_multiple_of(120) {
             let st_rec = state.clone();
             let rec_regions: Vec<String> = active_regions.iter().cloned().collect();
             tokio::spawn(async move {
@@ -1909,12 +1909,14 @@ pub async fn run_wildlife_ai_loop(state: ServerState, interval_ms: u64) {
                                     None
                                 };
                                 if let Some(spec) = replacement {
-                                    a.entity_type = spec.entity_type;
-                                    a.name = spec.name;
                                     a.level = a
                                         .level
                                         .clamp(spec.min_level.max(1), spec.max_level.max(spec.min_level).max(1));
-                                    a.max_hp = spec.max_hp;
+                                    let uf = ServerState::unstable_stat_multiplier(&a.region_id, a.level);
+                                    let (scaled_hp, scaled_atk) = spec.scaled_stats(a.level, uf);
+                                    a.entity_type = spec.entity_type;
+                                    a.name = spec.name;
+                                    a.max_hp = scaled_hp;
                                     a.base_scale = spec.base_scale;
                                     a.size_level = spec.size_level;
                                     a.is_aggressive = spec.is_aggressive;
@@ -1925,7 +1927,7 @@ pub async fn run_wildlife_ai_loop(state: ServerState, interval_ms: u64) {
                                     a.battle_stand_motion = spec.battle_stand_motion;
                                     a.attack_motion = spec.attack_motion;
                                     a.attacks = spec.attacks;
-                                    a.attack_damage = spec.attack_damage;
+                                    a.attack_damage = scaled_atk;
                                 }
                             }
                         }
@@ -2002,11 +2004,10 @@ pub async fn run_wildlife_ai_loop(state: ServerState, interval_ms: u64) {
                         if diff > 180.0 {
                             diff = 360.0 - diff;
                         }
-                        if dist <= 600.0 || diff <= 90.0 {
-                            if detected.as_ref().is_none_or(|d| dist < d.3) {
+                        if (dist <= 600.0 || diff <= 90.0)
+                            && detected.as_ref().is_none_or(|d| dist < d.3) {
                                 detected = Some((peid.clone(), c.pos_x, c.pos_y, dist));
                             }
-                        }
                     }
                     if let Some((target_eid, px, py, _)) = detected {
                         let yaw = (px - ax).atan2(py - ay).to_degrees().rem_euclid(360.0);
@@ -11235,7 +11236,7 @@ async fn handle_connection(
         let now = ServerState::now_unix_secs();
                     let cname = req.clan_name.trim().to_string();
                     let cname_chars = cname.chars().count();
-                    if cname_chars < 2 || cname_chars > 16 || cname.chars().any(char::is_control) {
+                    if !(2..=16).contains(&cname_chars) || cname.chars().any(char::is_control) {
                         let abort = AbortMsg {
                             text: "Clan name must be between 2 and 16 characters.".into(),
                         };

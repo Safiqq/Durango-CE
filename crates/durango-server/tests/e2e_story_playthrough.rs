@@ -365,7 +365,7 @@ async fn full_story_vertical_slice_playthrough_no_seeding() {
         .world
         .artifacts
         .values()
-        .filter(|a| matches!(a.entity_type, 11226 | 11227 | 11228))
+        .filter(|a| matches!(a.entity_type, 11226..=11228))
         .cloned()
         .collect();
     survivors.sort_by(|a, b| a.entity_id.cmp(&b.entity_id));

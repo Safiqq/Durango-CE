@@ -760,7 +760,7 @@ fn skip_mp_value_depth(cur: &mut Cursor<&[u8]>, depth: usize) -> Result<(), Wire
         0xa0..=0xbf | 0xd9 | 0xda | 0xdb => {
             let _ = read_mp_string(cur)?;
         }
-        0xc4 | 0xc5 | 0xc6 => {
+        0xc4..=0xc6 => {
             let _ = read_mp_bin(cur)?;
         }
         0x90..=0x9f | 0xdc | 0xdd => {
@@ -1982,13 +1982,13 @@ impl ItemMsg {
         let _modified_count = read_mp_i32(cur)?;
         let size = read_mp_i32(cur)?;
         let durability = GaugeMsg::read_from(cur)?;
-        let _ = skip_mp_value(cur)?; // ColorR
-        let _ = skip_mp_value(cur)?; // ColorG
-        let _ = skip_mp_value(cur)?; // ColorB
+        skip_mp_value(cur)?; // ColorR
+        skip_mp_value(cur)?; // ColorG
+        skip_mp_value(cur)?; // ColorB
         let _unstable = read_bool(cur).map_err(|e| WireError::Decode(e.to_string()))?;
-        let _ = skip_mp_value(cur)?; // RepairRequirement
+        skip_mp_value(cur)?; // RepairRequirement
         let founder_id = read_mp_string(cur)?;
-        let _ = skip_mp_value(cur)?; // FounderCategory
+        skip_mp_value(cur)?; // FounderCategory
         let tag_len = read_array_len(cur).map_err(|e| WireError::Decode(e.to_string()))?;
         let mut tags = Vec::with_capacity(safe_cap(tag_len as usize, cur));
         for _ in 0..tag_len {
@@ -1997,19 +1997,19 @@ impl ItemMsg {
             let tlv = read_mp_i32(cur)?;
             tags.push(ItemTagMsg { id: tid, level: tlv });
         }
-        let _ = skip_mp_value(cur)?; // TagModifications
+        skip_mp_value(cur)?; // TagModifications
         let perf_len = read_array_len(cur).map_err(|e| WireError::Decode(e.to_string()))?;
         let mut performances = Vec::with_capacity(safe_cap(perf_len as usize, cur));
         for _ in 0..perf_len {
             performances.push(PerformanceMsg::read_from(cur)?);
         }
-        let _ = skip_mp_value(cur)?; // Ext
+        skip_mp_value(cur)?; // Ext
         let collectible_id = read_mp_opt_string(cur)?;
         let generator_id = read_mp_opt_string(cur)?;
-        let _ = skip_mp_value(cur)?; // EmotionalMotions
+        skip_mp_value(cur)?; // EmotionalMotions
         let _pioneer_cost = read_mp_f32(cur)?;
         let tradable = read_bool(cur).map_err(|e| WireError::Decode(e.to_string()))?;
-        let _ = skip_mp_value(cur)?; // ReformSlots
+        skip_mp_value(cur)?; // ReformSlots
         Ok(Self {
             id,
             name,
@@ -2080,7 +2080,7 @@ impl InventoryInfosMsg {
         for _ in 0..olen {
             item_order.push(read_mp_string(cur)?);
         }
-        let _ = skip_mp_value(cur)?; // ProtectedItems
+        skip_mp_value(cur)?; // ProtectedItems
         Ok(Self {
             entity_id,
             max_size,
@@ -2176,7 +2176,7 @@ fn write_wallet(buf: &mut Vec<u8>, t_stone: i64, r_piece: i64) -> Result<(), Wir
 
 fn read_wallet_balances(cur: &mut Cursor<&[u8]>) -> Result<(i64, i64), WireError> {
     let _ = read_array_len(cur).map_err(|e| WireError::Decode(e.to_string()))?;
-    let _ = skip_mp_value(cur)?; // PaidBalances
+    skip_mp_value(cur)?; // PaidBalances
     let mut t_stone = 0i64;
     let mut r_piece = 0i64;
     if !peek_is_nil(cur) {
@@ -2193,7 +2193,7 @@ fn read_wallet_balances(cur: &mut Cursor<&[u8]>) -> Result<(i64, i64), WireError
     } else {
         skip_mp_value(cur)?;
     }
-    let _ = skip_mp_value(cur)?; // Vouchers
+    skip_mp_value(cur)?; // Vouchers
     Ok((t_stone, r_piece))
 }
 
@@ -2243,9 +2243,9 @@ impl EquipmentsMsg {
                 preset_slots.insert(k, it);
             }
             let _is_locked = read_bool(&mut cur).map_err(|e| WireError::Decode(e.to_string()))?;
-            let _ = skip_mp_value(&mut cur)?; // UnlockSince
-            let _ = skip_mp_value(&mut cur)?; // UnlockUntil
-            let _ = skip_mp_value(&mut cur)?; // TitleId
+            skip_mp_value(&mut cur)?; // UnlockSince
+            skip_mp_value(&mut cur)?; // UnlockUntil
+            skip_mp_value(&mut cur)?; // TitleId
             if slot_type == current_type {
                 slots = preset_slots;
             }
@@ -2320,7 +2320,7 @@ impl PlayerDisplayMsg {
         let arr_len = read_array_len(&mut cur).map_err(|e| WireError::Decode(e.to_string()))?;
         let entity_id = read_mp_string(&mut cur)?;
         for _ in 0..6 {
-            let _ = skip_mp_value(&mut cur)?;
+            skip_mp_value(&mut cur)?;
         }
         let head = read_mp_opt_string(&mut cur)?;
         let equip = read_mp_opt_string(&mut cur)?;
@@ -2328,7 +2328,7 @@ impl PlayerDisplayMsg {
         if arr_len >= 28 {
             // index 9: Beard, 10: BodyColor, 11: HeadColor
             for _ in 9..12 {
-                let _ = skip_mp_value(&mut cur)?;
+                skip_mp_value(&mut cur)?;
             }
             // index 12: EquipColor
             if !peek_is_nil(&cur) {
@@ -2338,18 +2338,18 @@ impl PlayerDisplayMsg {
                     if idx < 3 {
                         cols[idx] = read_mp_string(&mut cur)?;
                     } else {
-                        let _ = skip_mp_value(&mut cur)?;
+                        skip_mp_value(&mut cur)?;
                     }
                 }
                 if ec_len >= 3 {
                     appearance.equip_color = Some(cols);
                 }
             } else {
-                let _ = skip_mp_value(&mut cur)?;
+                skip_mp_value(&mut cur)?;
             }
             // index 13..24
             for _ in 13..24 {
-                let _ = skip_mp_value(&mut cur)?;
+                skip_mp_value(&mut cur)?;
             }
             // index 24: WeaponInfo
             if !peek_is_nil(&cur) {
@@ -2361,16 +2361,16 @@ impl PlayerDisplayMsg {
                     appearance.weapon_projectile_speed = read_mp_opt_f32(&mut cur)?;
                 }
                 if wlen >= 3 {
-                    let _ = skip_mp_value(&mut cur)?;
+                    skip_mp_value(&mut cur)?;
                 }
                 if wlen >= 4 {
                     appearance.weapon_framework = read_mp_opt_string(&mut cur)?;
                 }
                 for _ in 4..wlen {
-                    let _ = skip_mp_value(&mut cur)?;
+                    skip_mp_value(&mut cur)?;
                 }
             } else {
-                let _ = skip_mp_value(&mut cur)?;
+                skip_mp_value(&mut cur)?;
             }
             // index 25: BoardingOn
             appearance.boarding_on = read_mp_i32(&mut cur)?;
@@ -2380,7 +2380,7 @@ impl PlayerDisplayMsg {
                 appearance.boarding_until = read_mp_opt_f64(&mut cur)?;
             } else {
                 for _ in 0..bt_len {
-                    let _ = skip_mp_value(&mut cur)?;
+                    skip_mp_value(&mut cur)?;
                 }
             }
             appearance.vehicle_entity_id = read_mp_string(&mut cur)?;
@@ -2518,7 +2518,7 @@ impl InventoryUpdatedMsg {
             }
             Some(order)
         };
-        let _ = skip_mp_value(&mut cur)?; // ProtectedItems?
+        skip_mp_value(&mut cur)?; // ProtectedItems?
         Ok(Self {
             entity_id,
             items,
@@ -2577,7 +2577,7 @@ impl CraftMsg {
             materials.insert(slot_id, ids);
         }
         let tool_item_id = read_mp_opt_string(&mut cur)?;
-        let _ = skip_mp_value(&mut cur)?; // Workbench?
+        skip_mp_value(&mut cur)?; // Workbench?
         let reform_slot_index = if peek_is_nil(&cur) {
             skip_mp_value(&mut cur)?;
             None
@@ -2958,15 +2958,15 @@ impl AppearArtifactMsg {
         let size_x = read_mp_u16(&mut cur)?;
         let size_y = read_mp_u16(&mut cur)?;
         let height = read_mp_i32(&mut cur)?;
-        let _ = skip_mp_value(&mut cur)?; // Floor
-        let _ = skip_mp_value(&mut cur)?; // Stories
-        let _ = skip_mp_value(&mut cur)?; // HasRoof
+        skip_mp_value(&mut cur)?; // Floor
+        skip_mp_value(&mut cur)?; // Stories
+        skip_mp_value(&mut cur)?; // HasRoof
         let rotation = read_mp_i32(&mut cur)?;
         // ArtifactDisplay (15 fields)
         let _ = read_array_len(&mut cur).map_err(|e| WireError::Decode(e.to_string()))?;
         let _disp_eid = read_mp_string(&mut cur)?;
         let condition = read_mp_i32(&mut cur)?;
-        let _ = skip_mp_value(&mut cur)?; // Color
+        skip_mp_value(&mut cur)?; // Color
         let plen = read_map_len(&mut cur).map_err(|e| WireError::Decode(e.to_string()))?;
         let mut parts = BTreeMap::new();
         for _ in 0..plen {
@@ -2975,7 +2975,7 @@ impl AppearArtifactMsg {
             parts.insert(pk, pv);
         }
         for _ in 5..=15 {
-            let _ = skip_mp_value(&mut cur)?;
+            skip_mp_value(&mut cur)?;
         }
         // Tags [EntityId, Tag[]]
         let mut tags = Vec::new();
@@ -2990,7 +2990,7 @@ impl AppearArtifactMsg {
                 tags.push(ItemTagMsg { id, level });
             }
         } else {
-            let _ = skip_mp_value(&mut cur)?;
+            skip_mp_value(&mut cur)?;
         }
         // ArtifactState
         let _ = read_array_len(&mut cur).map_err(|e| WireError::Decode(e.to_string()))?;
@@ -2998,15 +2998,15 @@ impl AppearArtifactMsg {
         let dur = GaugeMsg::read_from(&mut cur)?;
         let building_state = read_mp_i32(&mut cur)?;
         for _ in 4..=6 {
-            let _ = skip_mp_value(&mut cur)?;
+            skip_mp_value(&mut cur)?;
         }
         let gate_opened = read_bool(&mut cur).unwrap_or(false);
         for _ in 8..=23 {
-            let _ = skip_mp_value(&mut cur)?;
+            skip_mp_value(&mut cur)?;
         }
         let level = read_mp_u8(&mut cur)?;
         for _ in 25..=29 {
-            let _ = skip_mp_value(&mut cur)?;
+            skip_mp_value(&mut cur)?;
         }
         let founder_entity_id = read_mp_string(&mut cur)?;
         let now_secs = dur.nodes.first().map_or(0.0, |&(t, _)| t);
@@ -3268,7 +3268,7 @@ impl AppearAnimalMsg {
         let _ = read_array_len(&mut cur).map_err(|e| WireError::Decode(e.to_string()))?;
         let _disp_eid = read_mp_string(&mut cur)?;
         let base_scale = read_mp_f32(&mut cur)?;
-        let _ = skip_mp_value(&mut cur)?; // CollectibleDisplay
+        skip_mp_value(&mut cur)?; // CollectibleDisplay
 
         let level = read_mp_i32(&mut cur)?;
 
@@ -3305,7 +3305,7 @@ impl AppearAnimalMsg {
         let _ = read_array_len(&mut cur).map_err(|e| WireError::Decode(e.to_string()))?;
         let _s_eid = read_mp_string(&mut cur)?;
         let life = GaugeMsg::read_from(&mut cur)?;
-        let _ = skip_mp_value(&mut cur)?; // Gauges map
+        skip_mp_value(&mut cur)?; // Gauges map
 
         let role = read_mp_opt_string(&mut cur)?;
         let enemy_id = read_mp_opt_string(&mut cur)?;
@@ -5967,11 +5967,11 @@ impl TouchedMsg {
         for _ in 0..ilen {
             interactions.push(read_mp_i32(&mut cur)?);
         }
-        let _ = skip_mp_value(&mut cur)?; // DisabledInteractions
-        let _ = skip_mp_value(&mut cur)?; // AccessDeniedInteractions
+        skip_mp_value(&mut cur)?; // DisabledInteractions
+        skip_mp_value(&mut cur)?; // AccessDeniedInteractions
         let collectible = CollectibleMsg::read_from(&mut cur)?;
         for _ in 0..4 {
-            let _ = skip_mp_value(&mut cur)?;
+            skip_mp_value(&mut cur)?;
         }
         Ok(Self {
             entity_id,
@@ -6620,7 +6620,7 @@ impl EstimateCraftMsg {
             None
         };
         for _ in 3..len {
-            let _ = skip_mp_value(&mut cur)?;
+            skip_mp_value(&mut cur)?;
         }
         Ok(Self {
             recipe_id,
@@ -7954,7 +7954,7 @@ impl TravelByRegionMsg {
             let _ = read_array_len(&mut cur).map_err(|e| WireError::Decode(e.to_string()))?;
             (read_mp_u16(&mut cur)?, read_mp_u16(&mut cur)?)
         } else {
-            let _ = skip_mp_value(&mut cur)?;
+            skip_mp_value(&mut cur)?;
             (0, 0)
         };
         let region_id = if len >= 3 {
@@ -8006,7 +8006,7 @@ impl TravelByRegionInArchipelagoMsg {
             let _ = read_array_len(&mut cur).map_err(|e| WireError::Decode(e.to_string()))?;
             (read_mp_u16(&mut cur)?, read_mp_u16(&mut cur)?)
         } else {
-            let _ = skip_mp_value(&mut cur)?;
+            skip_mp_value(&mut cur)?;
             (0, 0)
         };
         let region_id = if len >= 3 {
@@ -8047,7 +8047,7 @@ impl RecommendRegionMsg {
             (read_mp_u16(&mut cur)?, read_mp_u16(&mut cur)?)
         } else {
             if len >= 2 {
-                let _ = skip_mp_value(&mut cur)?;
+                skip_mp_value(&mut cur)?;
             }
             (0, 0)
         };
@@ -8181,7 +8181,7 @@ impl PutMaterialsIntoArtifactMsg {
             (read_mp_u16(&mut cur)?, read_mp_u16(&mut cur)?)
         } else {
             if len >= 2 {
-                let _ = skip_mp_value(&mut cur)?;
+                skip_mp_value(&mut cur)?;
             }
             (0, 0)
         };
@@ -9235,9 +9235,9 @@ impl DumpItemsMsg {
     pub fn unpack(bytes: &[u8]) -> Result<Self, WireError> {
         let mut cur = Cursor::new(bytes);
         let _ = read_array_len(&mut cur).map_err(|e| WireError::Decode(e.to_string()))?;
-        let _ = skip_mp_value(&mut cur)?; // SourceProp
-        let _ = skip_mp_value(&mut cur)?; // SourcePetEntityId
-        let _ = skip_mp_value(&mut cur)?; // SectionName
+        skip_mp_value(&mut cur)?; // SourceProp
+        skip_mp_value(&mut cur)?; // SourcePetEntityId
+        skip_mp_value(&mut cur)?; // SectionName
         let mut item_ids = Vec::new();
         if !peek_is_nil(&cur) {
             let n = read_array_len(&mut cur).map_err(|e| WireError::Decode(e.to_string()))? as usize;

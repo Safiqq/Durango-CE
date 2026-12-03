@@ -330,6 +330,32 @@ pub struct AnimalSpec {
     pub attack_motion: String,
     pub attacks: Vec<String>,
     pub attack_damage: i32,
+    pub life_max_formula: Option<String>,
+    pub attack_formula: Option<String>,
+}
+
+impl AnimalSpec {
+    /// Computes authentic Nexon HP and ATK for a spawned dinosaur at `level` on an island
+    /// with `unstable_factor` (1.0 on tamed islands, >1.0 on unstable islands).
+    pub fn scaled_stats(&self, level: i32, unstable_factor: f32) -> (f32, i32) {
+        let lv = level.clamp(1, 80);
+        let uf = unstable_factor.clamp(0.5, 4.0);
+        let hp = self
+            .life_max_formula
+            .as_deref()
+            .and_then(|f| eval_perf_formula_with_factor(f, lv, uf))
+            .filter(|&v| v >= 10.0)
+            .map(|v| v.clamp(20.0, 25000.0))
+            .unwrap_or_else(|| (self.max_hp * uf).clamp(20.0, 25000.0));
+        let atk = self
+            .attack_formula
+            .as_deref()
+            .and_then(|f| eval_perf_formula_with_factor(f, lv, uf))
+            .map(|v| v.round() as i32)
+            .unwrap_or_else(|| ((self.attack_damage as f32) * uf).round() as i32)
+            .clamp(5, 300);
+        (hp, atk)
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -1154,16 +1180,16 @@ impl GameCatalog {
                                 .unwrap_or(1.0);
                             let size_level = v["size_level"].as_i64().unwrap_or(2).clamp(1, 7) as i32;
                             let difficulty = v["difficulty"].as_f64().unwrap_or(1.0) as f32;
-                            let rep_lv = v["represent_combat_level"].as_i64().unwrap_or(1).clamp(1, 60) as i32;
+                            let rep_lv = v["represent_combat_level"].as_i64().unwrap_or(1).clamp(1, 80) as i32;
                             let min_level = v["combat_level_ranges"][0]
                                 .as_i64()
                                 .unwrap_or(rep_lv as i64)
                                 .max(rep_lv as i64)
-                                .clamp(1, 60) as i32;
+                                .clamp(1, 80) as i32;
                             let max_level = v["combat_level_ranges"][1]
                                 .as_i64()
                                 .unwrap_or(min_level as i64)
-                                .clamp(min_level as i64, 60) as i32;
+                                .clamp(min_level as i64, 80) as i32;
                             let kind_str = v["type"].as_str().unwrap_or("");
                             let (
                                 spawn_role,
@@ -1253,6 +1279,8 @@ impl GameCatalog {
                                     attack_motion,
                                     attacks,
                                     attack_damage,
+                                    life_max_formula: v["life_max"].as_str().map(ToString::to_string),
+                                    attack_formula: v["attack"].as_str().map(ToString::to_string),
                                 },
                             );
                         }
@@ -1775,6 +1803,8 @@ impl GameCatalog {
                 attack_motion: atk.into(),
                 attacks: vec![atk.into()],
                 attack_damage: dmg,
+                life_max_formula: None,
+                attack_formula: None,
             });
         }
         for (id, stamina, cooltime, damage, is_dodge, use_range) in [
@@ -3184,6 +3214,8 @@ impl GameCatalog {
                 attack_motion: "Para_Attack_Stamp".into(),
                 attacks: vec!["Para_Attack_Stamp".into()],
                 attack_damage: 14,
+                life_max_formula: None,
+                attack_formula: None,
             })
     }
 
@@ -4790,6 +4822,10 @@ fn looks_like_numeric_formula(s: &str) -> bool {
 }
 
 fn eval_perf_formula(expr: &str, level: i32) -> Option<f32> {
+    eval_perf_formula_with_factor(expr, level, 1.0)
+}
+
+fn eval_perf_formula_with_factor(expr: &str, level: i32, unstable_factor: f32) -> Option<f32> {
     let s = expr.trim();
     if s.is_empty() {
         return None;
@@ -4801,9 +4837,10 @@ fn eval_perf_formula(expr: &str, level: i32) -> Option<f32> {
         return Some(level as f32);
     }
     let lvl_str = format!("{}", level as f32);
+    let uf_str = format!("{unstable_factor}");
     let replaced = s
         .replace("combat_level", &lvl_str)
-        .replace("unstable_factor", "1.0")
+        .replace("unstable_factor", &uf_str)
         .replace("level", &lvl_str);
     let bytes = replaced.as_bytes();
     let mut pos = 0usize;

@@ -400,15 +400,24 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             cfg.attestation_key = Some(trimmed);
         }
     }
+    let explicit_dir_url = std::env::var("DURANGO_DIRECTORY_URL")
+        .ok()
+        .map(|s| s.trim().trim_end_matches('/').to_string())
+        .filter(|s| !s.is_empty());
     let ca_base_url = std::env::var("DURANGO_CA_URL")
         .ok()
         .map(|s| s.trim().trim_end_matches('/').to_string())
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| durango_server::OFFICIAL_CA_BASE_URL.to_string());
-    if cfg.role != ServerRole::CaOnly && cfg.public_host.trim() != durango_server::OFFICIAL_CA_HOST {
-        cfg.upstream_servers_urls = vec![format!("{ca_base_url}/servers.json")];
+    if cfg.role == ServerRole::GameServerOnly {
+        let dir_target = explicit_dir_url.unwrap_or_else(|| ca_base_url.clone());
+        cfg.upstream_servers_urls = vec![format!("{dir_target}/servers.json")];
+        cfg.directory_url = Some(dir_target);
+    } else if cfg.role != ServerRole::CaOnly && cfg.public_host.trim() != durango_server::OFFICIAL_CA_HOST {
+        let dir_target = explicit_dir_url.unwrap_or_else(|| ca_base_url.clone());
+        cfg.upstream_servers_urls = vec![format!("{dir_target}/servers.json")];
         if cfg.directory_secret.is_some() || cfg.attestation_key.is_some() {
-            cfg.directory_url = Some(ca_base_url);
+            cfg.directory_url = Some(dir_target);
         }
     }
     if let Ok(v) = std::env::var("DURANGO_CA_ALLOWLIST_FILE") {
