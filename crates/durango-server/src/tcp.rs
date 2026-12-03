@@ -10395,7 +10395,7 @@ async fn handle_connection(
                         next_seq.fetch_add(1, Ordering::Relaxed),
                         h.seq,
                         TC_RESISTANCE_EXP_CAPS,
-                        &durango_wire::pack_i32_i32_map_msg(&caps)?,
+                        &durango_wire::pack_resistance_exp_caps(&caps, now + 86400.0)?,
                     )?;
                     let _ = tx.send(bytes).await;
                 }
@@ -16701,7 +16701,7 @@ async fn handle_connection(
                         next_seq.fetch_add(1, Ordering::Relaxed),
                         h.seq,
                         TC_FARMING_ENCYCLOPEDIA,
-                        &durango_wire::pack_string_i32_map_msg(&entries)?,
+                        &durango_wire::pack_farming_encyclopedia(&entries)?,
                     )?;
                     let _ = tx.send(bytes).await;
                 }

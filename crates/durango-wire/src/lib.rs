@@ -5107,6 +5107,47 @@ pub fn pack_empty_resistance_exp_caps() -> Result<Vec<u8>, WireError> {
     Ok(buf)
 }
 
+/// Packs `Messages.ResistanceExpCaps`:
+/// `Array(1) [ Map(N) { derived_id(i32) => Array(4) [ cap_index(i32), exp_limits(Array<i32>), exp_rate(f32), expires_at(f64) ] } ]`.
+pub fn pack_resistance_exp_caps(
+    caps: &BTreeMap<i32, i32>,
+    expires_at: f64,
+) -> Result<Vec<u8>, WireError> {
+    let mut buf = Vec::with_capacity(16 + caps.len() * 28);
+    write_array_len(&mut buf, 1).map_err(|e| WireError::Encode(e.to_string()))?;
+    write_map_len(&mut buf, caps.len() as u32).map_err(|e| WireError::Encode(e.to_string()))?;
+    for (&derived_id, &exp_limit) in caps {
+        write_i32(&mut buf, derived_id).map_err(|e| WireError::Encode(e.to_string()))?;
+        write_array_len(&mut buf, 4).map_err(|e| WireError::Encode(e.to_string()))?;
+        write_i32(&mut buf, 0).map_err(|e| WireError::Encode(e.to_string()))?; // CapIndex
+        write_array_len(&mut buf, 1).map_err(|e| WireError::Encode(e.to_string()))?;
+        write_i32(&mut buf, exp_limit).map_err(|e| WireError::Encode(e.to_string()))?; // ExpLimits
+        write_f32(&mut buf, 1.0).map_err(|e| WireError::Encode(e.to_string()))?; // ExpRate
+        write_f64(&mut buf, expires_at).map_err(|e| WireError::Encode(e.to_string()))?; // ExpiresAt
+    }
+    Ok(buf)
+}
+
+/// Packs `Messages.FarmingEncyclopedia`:
+/// `Array(1) [ Map(N) { crop_id(str) => Array(6) [ is_crop_locked(bool), current_exp(i32), current_level(i32), current_lv_threshold(i32), next_lv_threshold(i32), mastery_map(Map<i32,i32>) ] } ]`.
+pub fn pack_farming_encyclopedia(entries: &BTreeMap<String, i32>) -> Result<Vec<u8>, WireError> {
+    let mut buf = Vec::with_capacity(16 + entries.len() * 32);
+    write_array_len(&mut buf, 1).map_err(|e| WireError::Encode(e.to_string()))?;
+    write_map_len(&mut buf, entries.len() as u32).map_err(|e| WireError::Encode(e.to_string()))?;
+    for (crop_id, &exp) in entries {
+        write_str(&mut buf, crop_id).map_err(|e| WireError::Encode(e.to_string()))?;
+        write_array_len(&mut buf, 6).map_err(|e| WireError::Encode(e.to_string()))?;
+        let lv = (exp / 100).max(0);
+        write_bool(&mut buf, false).map_err(|e| WireError::Encode(e.to_string()))?; // IsCropLocked
+        write_i32(&mut buf, exp).map_err(|e| WireError::Encode(e.to_string()))?; // CurrentExp
+        write_i32(&mut buf, lv).map_err(|e| WireError::Encode(e.to_string()))?; // CurrentLevel
+        write_i32(&mut buf, lv * 100).map_err(|e| WireError::Encode(e.to_string()))?; // CurrentLevelExpThreshold
+        write_i32(&mut buf, (lv + 1) * 100).map_err(|e| WireError::Encode(e.to_string()))?; // NextLevelExpThreshold
+        write_map_len(&mut buf, 0).map_err(|e| WireError::Encode(e.to_string()))?; // MasteryLevelToIndex
+    }
+    Ok(buf)
+}
+
 pub fn pack_empty_estate_licenses() -> Result<Vec<u8>, WireError> {
     let mut buf = Vec::with_capacity(24);
     // EstateLicenses: 10 fields

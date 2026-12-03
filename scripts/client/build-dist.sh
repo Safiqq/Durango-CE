@@ -106,10 +106,6 @@ EOF
 
   if [[ -d "$DIST/windows" ]]; then
     write_cfg "$DIST/windows"
-    if [[ -d "$REPO_ROOT/.work/client/DurangoV2_Data/Plugins/x86_64" ]]; then
-      mkdir -p "$DIST/windows/Durango_Data/Plugins/x86_64"
-      cp -an "$REPO_ROOT/.work/client/DurangoV2_Data/Plugins/x86_64/." "$DIST/windows/Durango_Data/Plugins/x86_64/"
-    fi
     cat > "$DIST/windows/Play Durango.bat" << 'EOF'
 @echo off
 setlocal
