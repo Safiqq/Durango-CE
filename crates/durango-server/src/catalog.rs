@@ -1198,7 +1198,7 @@ impl GameCatalog {
                                     v["body_parts"]["body"]["max_hp"].as_f64().map(|f| f as f32)
                                 })
                                 .filter(|&f| f >= 10.0)
-                                .map(|f| f.clamp(20.0, 1500.0))
+                                .map(|f| f.clamp(20.0, 25000.0))
                                 .unwrap_or(60.0);
                             let attack_damage = v["attack"]
                                 .as_f64()
@@ -1209,7 +1209,7 @@ impl GameCatalog {
                                     })
                                 })
                                 .unwrap_or_else(|| (max_hp * 0.22).round() as i32)
-                                .clamp(8, 45);
+                                .clamp(5, 300);
                             let (
                                 stand_motion,
                                 move_motion,
@@ -4797,10 +4797,14 @@ fn eval_perf_formula(expr: &str, level: i32) -> Option<f32> {
     if let Ok(v) = s.parse::<f32>() {
         return Some(v);
     }
-    if s == "level" {
+    if s == "level" || s == "combat_level" {
         return Some(level as f32);
     }
-    let replaced = s.replace("level", &format!("{}", level as f32));
+    let lvl_str = format!("{}", level as f32);
+    let replaced = s
+        .replace("combat_level", &lvl_str)
+        .replace("unstable_factor", "1.0")
+        .replace("level", &lvl_str);
     let bytes = replaced.as_bytes();
     let mut pos = 0usize;
 
@@ -5032,6 +5036,11 @@ mod formula_tests {
         let groggy = eval_perf_formula("int((135 + (level - 1) * 9 + ((0.5 * level) ** 1.8)) * 2)", 10).unwrap();
         assert!((groggy - 468.0).abs() < 1.0, "groggy={groggy}");
         assert!(looks_like_numeric_formula(rl));
+
+        let dino_hp = eval_perf_formula("(1.06 * ((combat_level + 24) ** 2)) * unstable_factor", 1).unwrap();
+        assert!((dino_hp - 662.5).abs() < 0.1, "dino_hp={dino_hp}");
+        let dino_atk = eval_perf_formula("(21.5 + combat_level * 0.9) * unstable_factor", 10).unwrap();
+        assert!((dino_atk - 30.5).abs() < 0.1, "dino_atk={dino_atk}");
     }
 
     #[test]

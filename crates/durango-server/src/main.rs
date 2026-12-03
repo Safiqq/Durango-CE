@@ -1,12 +1,18 @@
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use durango_server::datapack::DataPack;
 use durango_server::start_server;
-use durango_server::state::{ServerConfig, ServerRole};
+use durango_server::state::{
+    normalize_canonical_region, ServerConfig, ServerRole, CANONICAL_REGIONS,
+    MAX_COMMUNITY_MAX_PLAYERS, MIN_COMMUNITY_MAX_PLAYERS, SERVER_VERSION,
+};
 
 enum CliAction {
     RunServer(Option<ServerRole>),
     ValidateDatapack(PathBuf),
+    EstimateCapacity,
+    SetupWizard,
     Help,
 }
 
@@ -30,6 +36,18 @@ fn parse_cli_args() -> Result<CliAction, String> {
         }
         return Ok(CliAction::RunServer(Some(ServerRole::GameServerOnly)));
     }
+    if arg == "--estimate-capacity" {
+        if let Some(extra) = args.next() {
+            return Err(format!("unexpected argument: {extra}"));
+        }
+        return Ok(CliAction::EstimateCapacity);
+    }
+    if arg == "--setup" {
+        if let Some(extra) = args.next() {
+            return Err(format!("unexpected argument: {extra}"));
+        }
+        return Ok(CliAction::SetupWizard);
+    }
     if arg == "--validate-datapack" {
         let dir = args
             .next()
@@ -49,6 +67,171 @@ fn parse_cli_args() -> Result<CliAction, String> {
         return Ok(CliAction::ValidateDatapack(PathBuf::from(dir)));
     }
     Err(format!("unknown argument: {arg}"))
+}
+
+struct CapacityEstimate {
+    cpu_cores: usize,
+    total_ram_mb: u64,
+    avail_ram_mb: u64,
+    cpu_limit: usize,
+    ram_limit: usize,
+    egress_limit_1tb: usize,
+    recommended_max_players: usize,
+}
+
+fn detect_host_capacity(monthly_egress_tb: f64, avg_hours_per_day: f64) -> CapacityEstimate {
+    let cpu_cores = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(2);
+
+    let mut total_ram_mb: u64 = 2048;
+    let mut avail_ram_mb: u64 = 1024;
+    if let Ok(meminfo) = std::fs::read_to_string("/proc/meminfo") {
+        for line in meminfo.lines() {
+            if let Some(rest) = line.strip_prefix("MemTotal:") {
+                if let Some(kb) = rest.split_whitespace().next().and_then(|s| s.parse::<u64>().ok()) {
+                    total_ram_mb = kb / 1024;
+                }
+            } else if let Some(rest) = line.strip_prefix("MemAvailable:") {
+                if let Some(kb) = rest.split_whitespace().next().and_then(|s| s.parse::<u64>().ok()) {
+                    avail_ram_mb = kb / 1024;
+                }
+            }
+        }
+    }
+
+    // Reserve 25% of cores (min 0.4) for OS / co-hosted services; ~1.5% vCPU per active player
+    let usable_cores = (cpu_cores as f64 * 0.75).max(0.5);
+    let cpu_limit = (usable_cores * 55.0).round() as usize;
+
+    // Reserve 256 MB safety headroom for OS/spikes; ~6 MB RAM per concurrent player + cached island chunks
+    let usable_ram_mb = avail_ram_mb.saturating_sub(256);
+    let ram_limit = ((usable_ram_mb as f64) / 6.0).floor().max(1.0) as usize;
+
+    // ~35 MB/player-hour egress average; 1 TB = 1_000_000 MB
+    let monthly_mb = (monthly_egress_tb.max(0.1)) * 1_000_000.0;
+    let player_hours_per_month = monthly_mb / 35.0;
+    let avg_concurrent_24h = player_hours_per_month / 720.0;
+    // Peak concurrency is ~24 / avg_hours_per_day * avg_concurrent (capped at 3x)
+    let peak_multiplier = (24.0 / avg_hours_per_day.clamp(2.0, 24.0)).min(3.0);
+    let egress_limit = (avg_concurrent_24h * peak_multiplier).floor().max(1.0) as usize;
+
+    let raw_rec = cpu_limit.min(ram_limit).min(egress_limit);
+    // Round down to nearest 5 for clean display, clamp to CA bounds
+    let rounded = if raw_rec >= 10 { (raw_rec / 5) * 5 } else { raw_rec };
+    let recommended_max_players = rounded.clamp(MIN_COMMUNITY_MAX_PLAYERS, MAX_COMMUNITY_MAX_PLAYERS);
+
+    CapacityEstimate {
+        cpu_cores,
+        total_ram_mb,
+        avail_ram_mb,
+        cpu_limit,
+        ram_limit,
+        egress_limit_1tb: egress_limit,
+        recommended_max_players,
+    }
+}
+
+fn print_capacity_report(est: &CapacityEstimate, monthly_egress_tb: f64) {
+    println!("=== Durango-CE v{SERVER_VERSION} Host Capacity Estimate ===");
+    println!("  CPU cores detected : {} vCPU  -> ~{} players max", est.cpu_cores, est.cpu_limit);
+    println!(
+        "  RAM detected       : {} MB total ({} MB available) -> ~{} players max",
+        est.total_ram_mb, est.avail_ram_mb, est.ram_limit
+    );
+    println!(
+        "  Egress ({:.1} TB/mo)  : ~35 MB/player-hr -> ~{} peak concurrent players",
+        monthly_egress_tb, est.egress_limit_1tb
+    );
+    println!(
+        "  Recommended cap    : DURANGO_MAX_PLAYERS={} (CA allowed range: {}..={})",
+        est.recommended_max_players, MIN_COMMUNITY_MAX_PLAYERS, MAX_COMMUNITY_MAX_PLAYERS
+    );
+}
+
+fn prompt_line(label: &str, default: &str) -> String {
+    print!("{label} [{default}]: ");
+    let _ = io::stdout().flush();
+    let mut buf = String::new();
+    if io::stdin().read_line(&mut buf).is_ok() {
+        let trimmed = buf.trim();
+        if !trimmed.is_empty() {
+            return trimmed.to_string();
+        }
+    }
+    default.to_string()
+}
+
+fn run_setup_wizard() -> i32 {
+    println!("=== Durango-CE Community Server Setup (v{SERVER_VERSION}) ===");
+    let egress_str = prompt_line("Monthly egress budget in TB (e.g. 1.0, 2.0)", "1.0");
+    let egress_tb = egress_str.parse::<f64>().unwrap_or(1.0).clamp(0.1, 100.0);
+    let est = detect_host_capacity(egress_tb, 4.0);
+    println!();
+    print_capacity_report(&est, egress_tb);
+    println!();
+
+    let server_name = prompt_line("Server display name", "Durango-CE Community Server");
+    let regions_hint = CANONICAL_REGIONS.join(", ");
+    let region = loop {
+        let raw = prompt_line(&format!("Region ({regions_hint})"), "Global");
+        if let Some(canon) = normalize_canonical_region(&raw) {
+            break canon.to_string();
+        }
+        println!("  Invalid region '{raw}'. Allowed by CA: {regions_hint}");
+    };
+    let public_host = prompt_line("Public IP or domain (for TCP game connections)", "127.0.0.1");
+    let http_port = prompt_line("HTTP Gateway port", "8190");
+    let tcp_port = prompt_line("TCP Game Server port", "8191");
+    let max_players = loop {
+        let raw = prompt_line(
+            &format!("Max players ({MIN_COMMUNITY_MAX_PLAYERS}..={MAX_COMMUNITY_MAX_PLAYERS})"),
+            &est.recommended_max_players.to_string(),
+        );
+        if let Ok(n) = raw.parse::<usize>() {
+            if (MIN_COMMUNITY_MAX_PLAYERS..=MAX_COMMUNITY_MAX_PLAYERS).contains(&n) {
+                break n;
+            }
+        }
+        println!(
+            "  Please enter a number between {MIN_COMMUNITY_MAX_PLAYERS} and {MAX_COMMUNITY_MAX_PLAYERS}."
+        );
+    };
+    let directory_url = prompt_line(
+        "Official CA Directory URL (blank for standalone)",
+        "https://api.durango-ce.com",
+    );
+    let join_pw = prompt_line("Optional Join Password (leave blank for open)", "");
+    let out_path = prompt_line("Output env file path", "durango-ce.env");
+
+    let mut content = format!(
+        "# Generated by durango-server --setup (Durango-CE v{SERVER_VERSION})\n\
+         RUST_LOG=info\n\
+         DURANGO_HTTP_ADDR=0.0.0.0:{http_port}\n\
+         DURANGO_TCP_ADDR=0.0.0.0:{tcp_port}\n\
+         DURANGO_PUBLIC_HOST={public_host}\n\
+         DURANGO_SERVER_NAME={server_name}\n\
+         DURANGO_REGION={region}\n\
+         DURANGO_MAX_PLAYERS={max_players}\n\
+         DURANGO_DB_PATH=./state/durango.db\n"
+    );
+    if !directory_url.is_empty() {
+        content.push_str(&format!("DURANGO_DIRECTORY_URL={directory_url}\n"));
+    }
+    if !join_pw.is_empty() {
+        content.push_str(&format!("DURANGO_JOIN_PASSWORD={join_pw}\n"));
+    }
+    match std::fs::write(&out_path, content) {
+        Ok(()) => {
+            println!("\nWrote CA-compliant configuration to {out_path}");
+            println!("Start your server with: set -a && source {out_path} && set +a && durango-server --server-only");
+            0
+        }
+        Err(e) => {
+            eprintln!("Failed to write {out_path}: {e}");
+            1
+        }
+    }
 }
 
 fn validate_datapack_cli(dir: &Path) -> i32 {
@@ -141,9 +324,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let cli_role_override = match parse_cli_args() {
         Ok(CliAction::Help) => {
             println!(
-                "durango-server [OPTIONS]\n\nOPTIONS:\n  --ca-only                   Run dedicated Durango CA & Trusted Server Directory only (no TCP game server)\n  --server-only               Run playable Durango Game Server only (no CA endpoints)\n  --validate-datapack <dir>   Validate datapack.json manifest, paths, and SHA-256 digests\n  -h, --help                  Show this help message"
+                "durango-server v{SERVER_VERSION} [OPTIONS]\n\nOPTIONS:\n  --ca-only                   Run dedicated Durango CA & Trusted Server Directory only (no TCP game server)\n  --server-only               Run playable Durango Game Server only (no CA endpoints)\n  --setup                     Interactive Community Server setup wizard (generates CA-compliant durango-ce.env)\n  --estimate-capacity         Inspect host CPU/RAM/egress and print recommended DURANGO_MAX_PLAYERS\n  --validate-datapack <dir>   Validate datapack.json manifest, paths, and SHA-256 digests\n  -h, --help                  Show this help message"
             );
             return Ok(());
+        }
+        Ok(CliAction::EstimateCapacity) => {
+            let est = detect_host_capacity(1.0, 4.0);
+            print_capacity_report(&est, 1.0);
+            return Ok(());
+        }
+        Ok(CliAction::SetupWizard) => {
+            std::process::exit(run_setup_wizard());
         }
         Ok(CliAction::ValidateDatapack(dir)) => {
             std::process::exit(validate_datapack_cli(&dir));

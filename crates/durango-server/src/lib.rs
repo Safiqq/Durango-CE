@@ -144,7 +144,7 @@ pub fn parse_upstream_servers_json(raw: &str, now: f64) -> Vec<crate::state::Dir
             .and_then(|v| v.as_str())
             .map(str::trim)
             .filter(|s| !s.is_empty())
-            .unwrap_or("3.3.6")
+            .unwrap_or(crate::state::SERVER_VERSION)
             .to_string();
         out.push(crate::state::DirectoryServerEntry {
             server_id: format!("upstream:{norm_gw}"),
@@ -370,7 +370,7 @@ async fn run_directory_heartbeat_loop(state: ServerState, dir_url: String, http_
                 &self_gateway,
                 &state.self_exe_sha256,
                 &state.assets_digest,
-                "3.3.6",
+                crate::state::SERVER_VERSION,
                 ts,
             )),
             _ => None,
@@ -386,7 +386,7 @@ async fn run_directory_heartbeat_loop(state: ServerState, dir_url: String, http_
             "max_players": state.config.max_players,
             "password_required": state.effective_join_password().is_some(),
             "pvp_enabled": false,
-            "version": "3.3.6",
+            "version": crate::state::SERVER_VERSION,
             "nonce": nonce,
             "ts": ts,
             "exe_sha256": state.self_exe_sha256,
@@ -7416,7 +7416,7 @@ chunks:
             &node_gw,
             &exe_hash,
             &assets_digest,
-            "3.3.6",
+            crate::state::SERVER_VERSION,
             ts1,
         );
         let hb_genuine = serde_json::json!({
@@ -7428,7 +7428,7 @@ chunks:
             "max_players": 100,
             "password_required": false,
             "pvp_enabled": false,
-            "version": "3.3.6",
+            "version": crate::state::SERVER_VERSION,
             "nonce": nonce1,
             "ts": ts1,
             "exe_sha256": exe_hash,
@@ -7474,14 +7474,14 @@ chunks:
             &node_gw,
             bad_exe,
             &assets_digest,
-            "3.3.6",
+            crate::state::SERVER_VERSION,
             ts2,
         );
         let hb_tampered = serde_json::json!({
             "server_id": "community-tampered",
             "name": "Tampered Server",
             "gateway": node_gw,
-            "version": "3.3.6",
+            "version": crate::state::SERVER_VERSION,
             "nonce": nonce2,
             "ts": ts2,
             "exe_sha256": bad_exe,
@@ -7523,14 +7523,14 @@ chunks:
             &fake_gw,
             &exe_hash,
             &assets_digest,
-            "3.3.6",
+            crate::state::SERVER_VERSION,
             ts3,
         );
         let hb_forged = serde_json::json!({
             "server_id": "community-forged",
             "name": "Forged Key Server",
             "gateway": fake_gw,
-            "version": "3.3.6",
+            "version": crate::state::SERVER_VERSION,
             "nonce": nonce3,
             "ts": ts3,
             "exe_sha256": exe_hash,
@@ -7568,7 +7568,8 @@ chunks:
             .iter()
             .find(|s| s["name"] == "Genuine Community Node")
             .expect("genuine node must appear in CA /servers.json");
-        assert_eq!(genuine_entry["verified"], true);
+        assert_eq!(genuine_entry["version"], crate::state::SERVER_VERSION);
+        assert!(genuine_entry.get("verified").is_none());
         assert!(servers.iter().all(|s| s["name"] != "Tampered Server"));
         assert!(servers.iter().all(|s| s["name"] != "Forged Key Server"));
 
@@ -11676,7 +11677,18 @@ chunks:
         let arr = list_after["servers"].as_array().unwrap();
         assert_eq!(arr.len(), 1);
         assert_eq!(arr[0]["name"], "Jakarta Expedition Node");
-        assert_eq!(arr[0]["verified"], true);
+        assert_eq!(arr[0]["version"], crate::state::SERVER_VERSION);
+        assert!(arr[0].get("verified").is_none());
+
+        // Non-compliant server rules (wrong version, invalid region, absurd max_players) are rejected
+        assert!(crate::state::validate_community_server_rules("3.3.6", "Global", 50, None, None, None).is_err());
+        assert!(crate::state::validate_community_server_rules("1.0.0", "Mars", 50, None, None, None).is_err());
+        assert!(crate::state::validate_community_server_rules("1.0.0", "Global", 9999, None, None, None).is_err());
+        assert!(crate::state::validate_community_server_rules("1.0.0", "Global", 50, Some(0), None, None).is_err());
+        assert_eq!(
+            crate::state::validate_community_server_rules("1.0.0", "global", 50, Some(1500), Some(500), Some(400)),
+            Ok("Global")
+        );
 
         // 6. Auto-approve mode approves genuine verified server immediately while still rejecting tampered server
         let mut auto_ca_cfg = ServerConfig::default();

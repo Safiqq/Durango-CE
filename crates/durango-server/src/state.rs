@@ -141,7 +141,7 @@ impl Default for ServerConfig {
             join_password: None,
             admin_token: None,
             admin_keys: Vec::new(),
-            max_players: 100,
+            max_players: 50,
             region_tag: "Global".to_string(),
             notice_text: String::new(),
             max_bots: 12,
@@ -157,6 +157,81 @@ pub struct SessionEntry {
     pub entity_id: String,
     pub password_ok: bool,
     pub created_at: f64,
+}
+
+pub const SERVER_VERSION: &str = "1.0.0";
+pub const CANONICAL_REGIONS: &[&str] = &[
+    "Global", "NA", "EU", "SEA", "APAC", "SA", "OCE", "JP", "KR",
+];
+pub const MIN_COMMUNITY_MAX_PLAYERS: usize = 1;
+pub const MAX_COMMUNITY_MAX_PLAYERS: usize = 500;
+
+/// Normalizes a region string to a canonical Durango-CE region tag.
+pub fn normalize_canonical_region(raw: &str) -> Option<&'static str> {
+    let trimmed = raw.trim();
+    CANONICAL_REGIONS
+        .iter()
+        .copied()
+        .find(|r| r.eq_ignore_ascii_case(trimmed))
+}
+
+/// Validates that a Community Server complies with canonical Durango-CE CA rules:
+/// - Compatible server version (`1.0.x`)
+/// - Canonical region tag (`Global`, `NA`, `EU`, `SEA`, `APAC`, `SA`, `OCE`, `JP`, `KR`)
+/// - Realistic `max_players` (`1..=500`)
+/// - Standard gameplay timing bounds when reported via `/api/attestation`
+pub fn validate_community_server_rules(
+    version: &str,
+    region: &str,
+    max_players: usize,
+    collect_delay_ms: Option<u64>,
+    craft_delay_ms: Option<u64>,
+    build_delay_ms: Option<u64>,
+) -> Result<&'static str, String> {
+    let v = version.trim();
+    let major_minor = SERVER_VERSION
+        .rsplit_once('.')
+        .map(|(mm, _)| format!("{mm}."))
+        .unwrap_or_else(|| SERVER_VERSION.to_string());
+    if v != SERVER_VERSION && !v.starts_with(&major_minor) {
+        return Err(format!(
+            "version_mismatch: expected {SERVER_VERSION} (or {major_minor}x), got '{v}'"
+        ));
+    }
+    let Some(canon_region) = normalize_canonical_region(region) else {
+        return Err(format!(
+            "invalid_region: '{}' (allowed: {})",
+            region.trim(),
+            CANONICAL_REGIONS.join(", ")
+        ));
+    };
+    if !(MIN_COMMUNITY_MAX_PLAYERS..=MAX_COMMUNITY_MAX_PLAYERS).contains(&max_players) {
+        return Err(format!(
+            "max_players_out_of_bounds: {max_players} (allowed: {MIN_COMMUNITY_MAX_PLAYERS}..={MAX_COMMUNITY_MAX_PLAYERS})"
+        ));
+    }
+    if let Some(cd) = collect_delay_ms {
+        if !(1000..=3000).contains(&cd) {
+            return Err(format!(
+                "collect_delay_ms_out_of_bounds: {cd} (allowed: 1000..=3000)"
+            ));
+        }
+    }
+    if let Some(cr) = craft_delay_ms {
+        if !(250..=1500).contains(&cr) {
+            return Err(format!(
+                "craft_delay_ms_out_of_bounds: {cr} (allowed: 250..=1500)"
+            ));
+        }
+    }
+    if let Some(bd) = build_delay_ms {
+        if !(200..=1500).contains(&bd) {
+            return Err(format!(
+                "build_delay_ms_out_of_bounds: {bd} (allowed: 200..=1500)"
+            ));
+        }
+    }
+    Ok(canon_region)
 }
 
 pub const SESSION_TTL_SECS: f64 = 86_400.0;
@@ -1547,7 +1622,7 @@ impl ServerState {
                 password_required: self.effective_join_password().is_some(),
                 pvp_enabled: false,
                 verified: Some(true),
-                version: "3.3.6".to_string(),
+                version: SERVER_VERSION.to_string(),
                 last_seen_at: now,
             });
         }

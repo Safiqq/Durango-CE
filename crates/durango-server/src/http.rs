@@ -755,7 +755,7 @@ async fn get_servers_json(State(state): State<ServerState>, headers: HeaderMap) 
             } else {
                 s.name
             };
-            let mut obj = json!({
+            json!({
                 "name": display_name,
                 "gateway": s.gateway,
                 "region": s.region,
@@ -763,13 +763,7 @@ async fn get_servers_json(State(state): State<ServerState>, headers: HeaderMap) 
                 "max_players": s.max_players,
                 "password_required": s.password_required,
                 "version": s.version
-            });
-            if s.verified == Some(true) {
-                if let Some(m) = obj.as_object_mut() {
-                    m.insert("verified".to_string(), json!(true));
-                }
-            }
-            obj
+            })
         })
         .collect();
     (
@@ -797,7 +791,7 @@ async fn get_status(State(state): State<ServerState>) -> Json<Value> {
         "name": state.effective_server_name(),
         "region": state.config.region_tag,
         "password_required": password_required,
-        "version": "3.3.6",
+        "version": crate::state::SERVER_VERSION,
         "server_mode": state.config.server_mode
     }))
 }
@@ -1784,7 +1778,7 @@ async fn get_api_attestation(
                 &nonce,
                 &state.self_exe_sha256,
                 &state.assets_digest,
-                "3.3.6",
+                crate::state::SERVER_VERSION,
             )
         })
     } else {
@@ -1792,13 +1786,20 @@ async fn get_api_attestation(
     };
     Json(json!({
         "ok": true,
-        "version": "3.3.6",
+        "version": crate::state::SERVER_VERSION,
         "release_id": state.attestation_release_id,
         "git_commit": crate::attestation::COMPILED_GIT_COMMIT.unwrap_or("unknown"),
         "exe_sha256": state.self_exe_sha256,
         "assets_digest": state.assets_digest,
         "nonce": nonce,
         "proof": proof,
+        "rules": {
+            "max_players": state.config.max_players,
+            "region": state.config.region_tag,
+            "collect_delay_ms": state.config.collect_delay_ms,
+            "craft_delay_ms": state.config.craft_delay_ms,
+            "build_delay_ms": state.config.build_delay_ms,
+        }
     }))
 }
 
@@ -1911,7 +1912,31 @@ async fn post_directory_heartbeat(
     let version = req
         .version
         .clone()
-        .unwrap_or_else(|| "3.3.6".to_string());
+        .unwrap_or_else(|| crate::state::SERVER_VERSION.to_string());
+
+    let requested_region = req.region.as_deref().unwrap_or("Global");
+    let requested_max_players = req.max_players.unwrap_or(50);
+    let canon_region = match crate::state::validate_community_server_rules(
+        &version,
+        requested_region,
+        requested_max_players,
+        None,
+        None,
+        None,
+    ) {
+        Ok(r) => r.to_string(),
+        Err(reason) => {
+            tracing::warn!(%sid, %gw, %reason, "CA rejected non-compliant heartbeat");
+            return (
+                StatusCode::UNPROCESSABLE_ENTITY,
+                Json(json!({
+                    "error": "server_rules_noncompliant",
+                    "reason": reason
+                })),
+            )
+                .into_response();
+        }
+    };
 
     // CA binary & asset attestation enforcement (when CA allowlist or require_attestation is active)
     let allowlist_opt = state.ca_allowlist.read().await.clone();
@@ -2004,7 +2029,7 @@ async fn post_directory_heartbeat(
         let p_exe = probe_json["exe_sha256"].as_str().unwrap_or("");
         let p_assets = probe_json["assets_digest"].as_str().unwrap_or("");
         let p_proof = probe_json["proof"].as_str().unwrap_or("");
-        let p_ver = probe_json["version"].as_str().unwrap_or("3.3.6");
+        let p_ver = probe_json["version"].as_str().unwrap_or(crate::state::SERVER_VERSION);
         let expected_probe = crate::attestation::sign_probe_response(
             &rel.hmac_key,
             &probe_nonce,
@@ -2085,9 +2110,9 @@ async fn post_directory_heartbeat(
         server_id: sid.clone(),
         name,
         gateway: gw,
-        region: req.region.unwrap_or_else(|| "Global".to_string()),
+        region: canon_region,
         online_players: req.online_players.unwrap_or(0),
-        max_players: req.max_players.unwrap_or(100),
+        max_players: requested_max_players,
         password_required: req.password_required.unwrap_or(false),
         pvp_enabled: req.pvp_enabled.unwrap_or(false),
         verified: verified_flag,
@@ -2175,7 +2200,7 @@ async fn post_ca_register(
         .as_deref()
         .map(str::trim)
         .filter(|s| !s.is_empty() && s.len() <= 32)
-        .unwrap_or("3.3.6")
+        .unwrap_or(crate::state::SERVER_VERSION)
         .to_string();
     let sid = req
         .server_id
@@ -2261,6 +2286,25 @@ async fn post_ca_register(
         if !crate::attestation::ct_eq_hex(claimed_assets, &p_assets) {
             return reject_and_record(p_exe, p_assets, p_rel, "claimed_assets_digest_mismatch");
         }
+    }
+
+    // Step 1b: Validate Community Server rules consistency (version, region, max_players, gameplay timings)
+    let p_rules = &probe_json["rules"];
+    let p_max_players = p_rules["max_players"].as_u64().unwrap_or(50) as usize;
+    let p_region = p_rules["region"].as_str().unwrap_or(&region);
+    let p_collect_ms = p_rules["collect_delay_ms"].as_u64();
+    let p_craft_ms = p_rules["craft_delay_ms"].as_u64();
+    let p_build_ms = p_rules["build_delay_ms"].as_u64();
+    if let Err(reason) = crate::state::validate_community_server_rules(
+        p_ver,
+        p_region,
+        p_max_players,
+        p_collect_ms,
+        p_craft_ms,
+        p_build_ms,
+    ) {
+        tracing::warn!(%sid, %gw, %reason, "CA rejected non-compliant server rules during registration");
+        return reject_and_record(p_exe, p_assets, p_rel, &format!("rules_noncompliant:{reason}"));
     }
 
     // Step 2: Verify binary + assets integrity against CA Allowlist (or canonical CA self-hash fallback)
@@ -3052,7 +3096,7 @@ async fn admin_approve_ca_request(
             password_required: false,
             pvp_enabled: false,
             verified: Some(true),
-            version: "3.3.6".to_string(),
+            version: crate::state::SERVER_VERSION.to_string(),
             last_seen_at: now,
         })
         .await;
